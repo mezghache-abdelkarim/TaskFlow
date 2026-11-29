@@ -18,8 +18,9 @@ export const validate = (schema: ZodSchema) => {
 // Validate UUID path segments before they reach PostgreSQL.
 export const validateIds = (req: Request, _res: Response, next: NextFunction) => {
   const segments = req.path.split('/').filter(Boolean);
-  const resources = ['boards', 'columns', 'cards', 'comments', 'checklists', 'checklist-items', 'members', 'labels', 'assignees'];
+  const resources = ['users', 'boards', 'columns', 'cards', 'comments', 'checklists', 'checklist-items', 'members', 'labels', 'assignees'];
   for (let i = 0; i < segments.length - 1; i++) {
+    if (segments[i] === 'users' && segments[i + 1] === 'projects') continue;
     if (['cards', 'columns'].includes(segments[i]) && segments[i + 1] === 'reorder') continue;
     if (resources.includes(segments[i]) && !z.string().uuid().safeParse(segments[i + 1]).success) {
       throw Object.assign(new Error('Invalid resource ID'), { status: 400 });

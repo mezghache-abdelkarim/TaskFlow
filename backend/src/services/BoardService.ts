@@ -1,3 +1,7 @@
+import { hydrateAuthors } from './history';
+import { PeopleService, TransferRequest } from './PeopleService';
+import { activeUser } from './identity';
+import { lifecycleLock } from './ordering';
 import { AppDataSource } from '../config/database';
 import { Board } from '../entities/Board';
 import { BoardMember, BoardRole } from '../entities/BoardMember';
@@ -9,7 +13,6 @@ import { User } from '../entities/User';
 
 const boardRepo = () => AppDataSource.getRepository(Board);
 const memberRepo = () => AppDataSource.getRepository(BoardMember);
-const userRepo = () => AppDataSource.getRepository(User);
 
 const DEFAULT_COLUMNS = [
   { statusCategory: 'todo' as const, name: 'To Do', position: 0, color: '#6B7280' },
@@ -30,6 +33,8 @@ const DEFAULT_LABELS = [
 export class BoardService {
   static async createBoard(name: string, description: string | null, userId: string) {
     const id = await AppDataSource.transaction(async manager => {
+      await lifecycleLock(manager);
+      await activeUser(userId, manager);
       const board = await manager.getRepository(Board).save({ name, description, ownerId: userId });
       await manager.getRepository(BoardMember).save({ boardId: board.id, userId, role: 'owner' });
       await manager.getRepository(BoardColumn).save(DEFAULT_COLUMNS.map(col => ({ ...col, boardId: board.id })));
@@ -82,6 +87,8 @@ export class BoardService {
       Object.assign(card, { commentCount: meta?.commentCount || 0, checklistProgress: { total: meta?.total || 0, completed: meta?.completed || 0 } });
     }
 
+    await hydrateAuthors(board.columns.flatMap(c => c.cards), 'createdById', 'createdBy');
+
     // Sort columns and cards by position
     board.columns.sort((a, b) => a.position - b.position);
     for (const col of board.columns) {
@@ -127,33 +134,31 @@ export class BoardService {
     });
   }
 
-  static async addMember(boardId: string, email: string, role: BoardRole) {
-    const user = await userRepo().findOne({ where: { email } });
-    if (!user) {
-      const err: any = new Error('User not found');
-      err.status = 404;
-      throw err;
-    }
-
-    const existing = await memberRepo().findOne({
-      where: { boardId, userId: user.id },
-    });
-    if (existing) {
-      const err: any = new Error('User is already a member');
-      err.status = 409;
-      throw err;
-    }
-
-    const member = memberRepo().create({ boardId, userId: user.id, role });
-    await memberRepo().save(member);
-    return memberRepo().findOne({
-      where: { id: member.id },
-      relations: ['user'],
+  static async addMember(boardId: string, email: string, role: BoardRole, actorId: string) {
+    return AppDataSource.transaction(async manager => {
+      await lifecycleLock(manager); await lockBoard(manager, boardId);
+      await activeUser(actorId, manager);
+      const actorMember = await manager.getRepository(BoardMember).findOneBy({ boardId, userId: actorId });
+      if (!actorMember || !['owner','admin'].includes(actorMember.role)) throw Object.assign(new Error('Project management permission required'), { status: 403 });
+      const user = await manager.getRepository(User).findOneBy({ email });
+      if (!user) throw Object.assign(new Error('Active user not found'), { status: 404 });
+      const repo = manager.getRepository(BoardMember);
+      const existing = await repo.findOne({ where: { boardId, userId: user.id }, withDeleted: true });
+      if (existing && !existing.deletedAt) throw Object.assign(new Error('User is already a member'), { status: 409 });
+      const member = existing || repo.create({ boardId, userId: user.id });
+      member.role = role; member.deletedAt = null;
+      await repo.save(member);
+      return repo.findOne({ where: { id: member.id }, relations: ['user'] });
     });
   }
 
-  static async updateMemberRole(boardId: string, userId: string, role: BoardRole) {
-    const member = await memberRepo().findOne({ where: { boardId, userId } });
+  static async updateMemberRole(boardId: string, userId: string, role: BoardRole, actorId: string) {
+    return AppDataSource.transaction(async manager => {
+      await lifecycleLock(manager); await lockBoard(manager, boardId);
+      await activeUser(actorId, manager);
+      const actorMember = await manager.getRepository(BoardMember).findOneBy({ boardId, userId: actorId });
+      if (!actorMember || !['owner'].includes(actorMember.role)) throw Object.assign(new Error('Project management permission required'), { status: 403 });
+    const member = await manager.getRepository(BoardMember).findOne({ where: { boardId, userId } });
     if (!member) {
       const err: any = new Error('Member not found');
       err.status = 404;
@@ -165,32 +170,15 @@ export class BoardService {
       throw err;
     }
     member.role = role;
-    await memberRepo().save(member);
-    return memberRepo().findOne({
+    await manager.getRepository(BoardMember).save(member);
+    return manager.getRepository(BoardMember).findOne({
       where: { id: member.id },
       relations: ['user'],
     });
+    });
   }
 
-  static async removeMember(boardId: string, userId: string) {
-    const member = await memberRepo().findOne({ where: { boardId, userId } });
-    if (!member) {
-      const err: any = new Error('Member not found');
-      err.status = 404;
-      throw err;
-    }
-    if (member.role === 'owner') {
-      const err: any = new Error('Cannot remove board owner');
-      err.status = 400;
-      throw err;
-    }
-    await AppDataSource.transaction(async manager => {
-      await lockBoard(manager, boardId);
-      const cards = await manager.getRepository(Card).createQueryBuilder('card')
-        .innerJoin('card.column', 'col', 'col.boardId = :boardId', { boardId })
-        .innerJoin('card.assignees', 'assignee', 'assignee.id = :userId', { userId }).getMany();
-      for (const card of cards) await manager.createQueryBuilder().relation(Card, 'assignees').of(card.id).remove(userId);
-      await manager.getRepository(BoardMember).remove(member);
-    });
+  static async removeMember(boardId: string, userId: string, actorId: string, review: TransferRequest) {
+    return PeopleService.transfer(actorId, userId, review, boardId);
   }
 }

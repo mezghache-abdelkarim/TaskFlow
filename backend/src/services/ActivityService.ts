@@ -1,3 +1,4 @@
+import { hydrateAuthors } from './history';
 import { EntityManager } from 'typeorm';
 import { AppDataSource } from '../config/database';
 import { ActivityLog } from '../entities/ActivityLog';
@@ -25,20 +26,24 @@ export class ActivityService {
   }
 
   static async getBoardActivity(boardId: string, limit = 50) {
-    return activityRepo().find({
+    const rows = await activityRepo().find({
       where: { boardId },
       relations: ['user'],
       order: { createdAt: 'DESC' },
       take: limit,
     });
+    await hydrateAuthors(rows, 'userId', 'user');
+    return rows;
   }
 
   static async getCardActivity(cardId: string, limit = 30) {
-    return activityRepo().find({
+    const rows = await activityRepo().find({
       where: { cardId },
       relations: ['user'],
       order: { createdAt: 'DESC' },
       take: limit,
     });
+    await hydrateAuthors(rows, 'userId', 'user');
+    return rows;
   }
 }

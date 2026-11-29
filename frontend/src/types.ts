@@ -1,4 +1,7 @@
 export interface User {
+  accountRole: 'user' | 'global_admin';
+  deletedAt: string | null;
+  mustChangePassword: boolean;
   id: string;
   name: string;
   email: string;

@@ -1,3 +1,4 @@
+import { router as usersRouter } from './routes/users';
 import 'reflect-metadata';
 import express from 'express';
 import cors from 'cors';
@@ -35,7 +36,7 @@ async function bootstrap() {
     };
     app.use(cors({ origin: corsOriginFn, credentials: true }));
 
-    app.use(express.json({ limit: '10kb' }));
+    app.use(express.json({ limit: '1mb' }));
 
     const globalLimiter = rateLimit({
       windowMs: 15 * 60 * 1000,
@@ -66,6 +67,7 @@ async function bootstrap() {
     app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
     app.use('/api/auth', authRouter);
     app.use('/api/analytics', analyticsRouter);
+    app.use('/api/users', usersRouter);
     app.use('/api/boards', boardsRouter);
     app.use('/api', columnsRouter);
     app.use('/api', cardsRouter);

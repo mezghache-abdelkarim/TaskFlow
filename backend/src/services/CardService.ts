@@ -1,3 +1,5 @@
+import { hydrateAuthors } from './history';
+import { activeUser } from './identity';
 import { BoardMember } from '../entities/BoardMember';
 import { ActivityLog } from '../entities/ActivityLog';
 import { exactOrder, lockBoard, fail } from './ordering';
@@ -16,6 +18,7 @@ export class CardService {
     const parent = await columnRepo().findOneByOrFail({ id: columnId });
     return AppDataSource.transaction(async manager => {
       await lockBoard(manager, parent.boardId);
+      await activeUser(userId, manager);
       const repo = manager.getRepository(Card);
       const cards = await repo.find({ where: { columnId }, order: { position: 'ASC', id: 'ASC' } });
       const card = await repo.save(repo.create({ columnId, title, position: cards.length, createdById: userId }));
@@ -44,6 +47,9 @@ export class CardService {
       throw err;
     }
 
+    await hydrateAuthors(card.comments, 'userId', 'user');
+    await hydrateAuthors([card], 'createdById', 'createdBy');
+
     // Sort comments by createdAt desc, checklists and items by position
     card.comments.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     card.checklists.sort((a, b) => a.position - b.position);
@@ -70,6 +76,8 @@ export class CardService {
     const boardId = await this.getCardBoardId(cardId);
     return AppDataSource.transaction(async manager => {
       await lockBoard(manager, boardId);
+      await activeUser(userId, manager);
+      if (!await manager.getRepository(BoardMember).createQueryBuilder('m').where('m.boardId=:boardId AND m.userId=:actor AND m.role IN (:...roles)', { boardId, actor: userId, roles: ['owner','admin','member'] }).getOne()) fail('Project editing permission required', 403);
       const card = await manager.getRepository(Card).findOne({
         where: { id: cardId },
         relations: ['column'],
@@ -128,6 +136,8 @@ export class CardService {
     const boardId = await this.getCardBoardId(cardId);
     return AppDataSource.transaction(async manager => {
       await lockBoard(manager, boardId);
+      await activeUser(userId, manager);
+      if (!await manager.getRepository(BoardMember).createQueryBuilder('m').where('m.boardId=:boardId AND m.userId=:actor AND m.role IN (:...roles)', { boardId, actor: userId, roles: ['owner','admin','member'] }).getOne()) fail('Project editing permission required', 403);
       const repo = manager.getRepository(Card);
       const card = await repo.findOneOrFail({ where: { id: cardId }, relations: ['column'] });
       const target = await manager.getRepository(BoardColumn).findOneBy({ id: targetColumnId, boardId });
@@ -163,6 +173,8 @@ export class CardService {
     const boardId = await this.getCardBoardId(cardId);
     return AppDataSource.transaction(async manager => {
       await lockBoard(manager, boardId);
+      await activeUser(actorId, manager);
+      if (!await manager.getRepository(BoardMember).createQueryBuilder('m').where('m.boardId=:boardId AND m.userId=:actor AND m.role IN (:...roles)', { boardId, actor: actorId, roles: ['owner','admin','member'] }).getOne()) fail('Project editing permission required', 403);
       const card = await manager.getRepository(Card).findOne({
         where: { id: cardId },
         relations: ['assignees', 'column'],
@@ -204,6 +216,8 @@ export class CardService {
     const boardId = await this.getCardBoardId(cardId);
     return AppDataSource.transaction(async manager => {
       await lockBoard(manager, boardId);
+      await activeUser(actorId, manager);
+      if (!await manager.getRepository(BoardMember).createQueryBuilder('m').where('m.boardId=:boardId AND m.userId=:actor AND m.role IN (:...roles)', { boardId, actor: actorId, roles: ['owner','admin','member'] }).getOne()) fail('Project editing permission required', 403);
       const card = await manager.getRepository(Card).findOne({
         where: { id: cardId },
         relations: ['assignees', 'column'],

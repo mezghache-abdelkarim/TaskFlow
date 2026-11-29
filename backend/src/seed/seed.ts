@@ -1,3 +1,4 @@
+import { lifecycleLock } from '../services/ordering';
 import { EntityTarget, ObjectLiteral } from 'typeorm';
 import bcrypt from 'bcryptjs';
 import { AppDataSource } from '../config/database';
@@ -20,6 +21,7 @@ export async function seed(test = false) {
   if (env.NODE_ENV !== (test ? 'test' : 'development') || env.DB_HOST !== (test ? 'test-db' : 'db') || env.DB_NAME !== (test ? 'taskflow_test' : 'taskflow_dev')) throw new Error('Seeding is restricted to the dedicated local database');
   await AppDataSource.transaction(async manager => {
     await manager.query("SELECT pg_advisory_xact_lock(731942)");
+    await lifecycleLock(manager);
     const manifest = test ? 'test-v1' : 'demo-v1';
     const existing = await manager.query('SELECT "referenceDate" FROM seed_manifests WHERE name=$1', [manifest]);
     const reference = existing[0]?.referenceDate ? new Date(existing[0].referenceDate) : test ? new Date('2026-06-15T12:00:00Z') : new Date();
@@ -27,12 +29,12 @@ export async function seed(test = false) {
     const id = (kind: number, n: number) => fixtureId(kind, n, test);
     const insert = async <T extends ObjectLiteral>(entity: EntityTarget<T>, values: ObjectLiteral): Promise<T> => {
       const repo = manager.getRepository(entity);
-      const found = await repo.findOneBy({ id: values.id } as never);
+      const found = await repo.findOne({ where: { id: values.id } as never, withDeleted: true });
       if (found) return found;
       return repo.save(repo.create(values as never)) as unknown as Promise<T>;
     };
-    const names = test ? ['Owner', 'Administrator', 'Member', 'Viewer', 'Outsider'] : ['Morgan Ellis', 'Alex Rivera', 'Sam Taylor', 'Jordan Chen', 'Riley Patel', 'Casey Brooks', 'Avery Kim', 'Jamie Woods', 'Drew Martin', 'Skyler Reed', 'Quinn Clarke'];
-    const emails = test ? ['owner', 'admin', 'member', 'viewer', 'outsider'] : ['admin', 'alex', 'sam', 'jordan', 'riley', 'casey', 'avery', 'jamie', 'drew', 'skyler', 'quinn'];
+    const names = test ? ['Owner', 'Administrator', 'Member', 'Viewer', 'Outsider', 'Global Administrator', 'Expired Access'] : ['Morgan Ellis', 'Alex Rivera', 'Sam Taylor', 'Jordan Chen', 'Riley Patel', 'Casey Brooks', 'Avery Kim', 'Jamie Woods', 'Drew Martin', 'Skyler Reed', 'Quinn Clarke'];
+    const emails = test ? ['owner', 'admin', 'member', 'viewer', 'outsider', 'global', 'expired'] : ['admin', 'alex', 'sam', 'jordan', 'riley', 'casey', 'avery', 'jamie', 'drew', 'skyler', 'quinn'];
     const password = await bcrypt.hash(DEMO_PASSWORD, 10);
     const colors = ['#4F46E5', '#0F766E', '#B45309', '#BE185D'];
     const users: User[] = [];
@@ -42,21 +44,35 @@ export async function seed(test = false) {
       if (conflict && conflict.id !== id(1, n)) throw new Error(`Seed email conflicts with an existing account: ${email}`);
       const byId = await manager.getRepository(User).findOneBy({ id: id(1, n) });
       if (byId && byId.email !== email) throw new Error('Seed identity conflict; no data changed');
-      users.push(await insert(User, { id: id(1, n), name: names[n], email, password, avatarColor: colors[n % 4], createdAt: day(-95) }));
+      users.push(await insert(User, { id: id(1, n), name: names[n], email, password, avatarColor: colors[n % 4], accountRole: (test ? n === 5 : n === 0) ? 'global_admin' : 'user', mustChangePassword: test && n === 6, temporaryPasswordExpiresAt: test && n === 6 ? day(-1) : null, createdAt: day(-95) }));
+    }
+    // Upgrade only the known fictional seed administrator; migrations never grant global privileges.
+    const admin = users[test ? 5 : 0];
+    const adminManifest = test ? 'people-test-v1' : 'people-demo-v1';
+    if (!(await manager.query('SELECT name FROM seed_manifests WHERE name=$1', [adminManifest])).length) {
+      await manager.getRepository(User).update(admin.id, { accountRole: 'global_admin' });
+      await manager.query('INSERT INTO seed_manifests(name,"referenceDate") VALUES ($1,$2)', [adminManifest, reference]);
     }
     const projectNames = test ? ['Fixture Project', 'Private Project', 'Empty Project'] : ['Customer Portal', 'Mobile Experience', 'Developer Platform', 'Design System', 'Release Operations'];
     const boards: Board[] = [], columns: BoardColumn[] = [], labels: Label[] = [];
     for (let n = 0; n < projectNames.length; n++) {
-      const owner = test ? users[n === 1 ? 4 : 0] : users[1 + n % 2];
+      const preferredOwner = test ? users[n === 1 ? 4 : 0] : users[1 + n % 2];
+      const owner = !preferredOwner.deletedAt ? preferredOwner : users.find(user => !user.deletedAt);
+      if (!owner) throw new Error('Restore an account before adding missing demo projects');
       const board = await insert(Board, { id: id(2, n), name: projectNames[n], description: `A collaborative workspace for ${projectNames[n].toLowerCase()}.`, ownerId: owner.id, createdAt: day(-92) });
       boards.push(board);
       const members = test ? (n === 1 ? [users[4]] : users.slice(0, 4)) : users;
       for (const [u, user] of members.entries()) {
+        if (user.deletedAt) continue;
         const role: BoardRole = user.id === owner.id ? 'owner' : test ? (['owner', 'admin', 'member', 'viewer'] as BoardRole[])[u] : u === 0 ? 'admin' : u === 10 ? 'viewer' : 'member';
         await insert(BoardMember, { id: id(3, n * 20 + u), boardId: board.id, userId: user.id, role });
       }
       for (const [c, name] of ['To Do', 'In Progress', 'Review', 'Done'].entries()) columns.push(await insert(BoardColumn, { id: id(4, n * 4 + c), boardId: board.id, name, statusCategory: (['todo','active','active','done'] as StatusCategory[])[c], position: c, color: colors[c], createdAt: day(-92) }));
       for (const [l, name] of ['Feature', 'Bug'].entries()) labels.push(await insert(Label, { id: id(5, n * 2 + l), boardId: board.id, name, color: colors[l] }));
+    }
+    if (!test) {
+      const former = await insert(User, { id: id(1, 20), name: 'Taylor Morgan', email: 'former@example.com', password, avatarColor: '#64748B', accountRole: 'user', deletedAt: day(-5), createdAt: day(-95) });
+      await insert(BoardMember, { id: id(3, 200), boardId: boards[0].id, userId: former.id, role: 'member', deletedAt: day(-5), createdAt: day(-90) });
     }
     const titles = ['Define acceptance criteria', 'Design onboarding flow', 'Implement navigation', 'Add project search', 'Review access policies', 'Improve form validation', 'Document API contracts', 'Build activity feed', 'Optimize board queries', 'Test responsive layouts', 'Refine task details', 'Add keyboard shortcuts', 'Review empty states', 'Implement progress summaries', 'Resolve date formatting', 'Update member settings', 'Audit error handling', 'Prepare release checklist', 'Review accessibility', 'Write setup guide'];
     const tasks: Card[] = [];
@@ -72,6 +88,8 @@ export async function seed(test = false) {
         card.assignees = n % 3 === 0 ? [] : [users[test ? 2 : 3 + n % 7]];
         if (n === 2) card.assignees = [users[test ? 1 : 1], users[test ? 2 : 3]];
         if (test && b === 1) card.assignees = [users[4]];
+        const memberships = await manager.getRepository(BoardMember).findBy({ boardId: boards[b].id });
+        card.assignees = card.assignees.filter(user => !user.deletedAt && memberships.some(member => member.userId === user.id));
         card.labels = [labels[b * 2 + n % 2]];
         await manager.getRepository(Card).save(card);
       }
@@ -91,6 +109,6 @@ export async function seed(test = false) {
       await insert(ActivityLog, { id: id(10, n), boardId: column.boardId, cardId: card.id, userId: card.createdById, action: n < tasks.length ? 'card.created' : 'card.moved', details: n < tasks.length ? { title: card.title, columnName: 'To Do' } : { from: 'To Do', to: column.name }, createdAt: new Date(card.createdAt.getTime() + (n < tasks.length ? 0 : 7200000)) });
     }
     await manager.query('INSERT INTO seed_manifests(name,"referenceDate") VALUES ($1,$2) ON CONFLICT DO NOTHING', [manifest, reference]);
-    console.log(`${manifest}: ${names.length} users, ${boards.length} projects, ${tasks.length} tasks. Existing records preserved.`);
+    console.log(`${manifest}: ${test ? names.length : names.length+1} users, ${boards.length} projects, ${tasks.length} tasks. Existing records preserved.`);
   });
 }

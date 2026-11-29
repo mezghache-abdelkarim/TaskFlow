@@ -1,6 +1,7 @@
+import { peopleApi } from '../api/client';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, PanelsTopLeft, LogOut, Menu, X } from 'lucide-react';
+import { LayoutDashboard, PanelsTopLeft, LogOut, Menu, X, Users } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useBoardStore } from '../store/boardStore';
 import Brand from './Brand';
@@ -8,6 +9,8 @@ import Avatar from './ui/Avatar';
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuthStore();
   const board = useBoardStore(s => s.board);
+  const [canManagePeople, setCanManagePeople] = useState(user?.accountRole === 'global_admin');
+  useEffect(() => { let current = true; peopleApi.projects().then(projects => { if (current) setCanManagePeople(user?.accountRole === 'global_admin' || projects.length > 0); }).catch(() => { if (current) setCanManagePeople(false); }); return () => { current = false; }; }, [user?.id, user?.accountRole, board?.members]);
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const navigate = useNavigate();
@@ -26,6 +29,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <nav className="space-y-1">
         <NavLink end to="/" className={({ isActive }) => `nav-item ${isActive ? 'selected' : ''}`} onClick={() => setOpen(false)}><LayoutDashboard size={19} />Overview</NavLink>
         <a href="/#projects" className="nav-item" onClick={() => setOpen(false)}><PanelsTopLeft size={19} />Projects</a>
+        {canManagePeople && <NavLink to="/people" className={({ isActive }) => `nav-item ${isActive ? 'selected' : ''}`} onClick={() => setOpen(false)}><Users size={19} />People</NavLink>}
         {board && <NavLink to={`/boards/${board.id}`} className="nav-item selected" onClick={() => setOpen(false)}><span className="project-initial">{board.name.slice(0, 1)}</span><span className="truncate">{board.name}</span></NavLink>}
       </nav>
       <div className="sidebar-note"><span className="text-indigo-600 font-semibold">A little clarity. A lot of progress.</span><p className="mt-2 text-sm text-slate-500 leading-relaxed">Bring your team, tasks, and next steps into one place.</p></div>

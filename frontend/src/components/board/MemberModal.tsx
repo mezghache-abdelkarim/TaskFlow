@@ -1,3 +1,5 @@
+import TransferModal from '../people/TransferModal';
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { X, UserPlus } from 'lucide-react';
 import type { BoardMember } from '../../types';
@@ -17,6 +19,7 @@ interface MemberModalProps {
 
 export default function MemberModal({ isOpen, onClose, boardId, members, onMembersChange }: MemberModalProps) {
   const { user: currentUser } = useAuthStore();
+  const [removeTarget, setRemoveTarget] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('member');
   const [inviting, setInviting] = useState(false);
@@ -50,15 +53,8 @@ export default function MemberModal({ isOpen, onClose, boardId, members, onMembe
     }
   };
 
-  const handleRemove = async (memberId: string) => {
-    if (!confirm('Remove this member?')) return;
-    try {
-      await membersApi.remove(boardId, members.find(m => m.id === memberId)!.userId);
-      onMembersChange(members.filter((m) => m.id !== memberId));
-    } catch {
-      // Error
-    }
-  };
+  const handleRemove = (memberId: string) => setRemoveTarget(members.find(m => m.id === memberId)!.userId);
+  if (removeTarget) return <TransferModal userId={removeTarget} boardId={boardId} onClose={() => setRemoveTarget(null)} onComplete={() => { onMembersChange(members.filter(m => m.userId !== removeTarget)); setRemoveTarget(null); }} />;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Board Members" size="md">
@@ -104,7 +100,7 @@ export default function MemberModal({ isOpen, onClose, boardId, members, onMembe
               size="md"
             />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-slate-700 truncate">{member.user?.name || 'User'}</p>
+              <p className="text-sm font-medium text-slate-700 truncate">{canManage ? <Link to={`/people/${member.userId}`}>{member.user?.name || 'User'}</Link> : member.user?.name || 'User'}</p>
               <p className="text-xs text-slate-400 truncate">{member.user?.email}</p>
             </div>
             {isOwner && member.role !== 'owner' ? (

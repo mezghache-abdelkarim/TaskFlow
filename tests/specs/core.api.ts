@@ -119,8 +119,9 @@ test('member management uses user IDs; removed authors lose access and assignmen
   expect((await request.delete(`/api/boards/${board.id}/members/${id(1,0)}`, { headers })).status()).toBe(400);
   expect((await request.put(`/api/boards/${board.id}/members/${id(1,2)}`, { headers, data: { role: 'viewer' } })).status()).toBe(200);
   expect((await request.put(`/api/comments/${comment.id}`, { headers: memberHeaders, data: { content: 'Now viewer' } })).status()).toBe(403);
-  expect((await request.delete(`/api/boards/${board.id}/members/${id(1,2)}`, { headers })).status()).toBe(204);
+  const review = await (await request.get(`/api/boards/${board.id}/members/${id(1,2)}/removal-preview`, { headers })).json();
+  expect((await request.delete(`/api/boards/${board.id}/members/${id(1,2)}`, { headers, data: { revision: review.revision, transfers: [{ cardId: card.id, userId: id(1,0) }], ownerships: [] } })).status()).toBe(204);
   expect((await request.delete(`/api/comments/${comment.id}`, { headers: memberHeaders })).status()).toBe(403);
-  const updated = await (await request.get(`/api/cards/${card.id}`, { headers })).json(); expect(updated.assignees).toEqual([]);
+  const updated = await (await request.get(`/api/cards/${card.id}`, { headers })).json(); expect(updated.assignees.map((u: { id:string }) => u.id)).toEqual([id(1,0)]);
   await request.delete(`/api/boards/${board.id}`, { headers });
 });

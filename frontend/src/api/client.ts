@@ -48,6 +48,7 @@ export const authApi = {
       body: JSON.stringify({ name, email, password }),
     }),
   me: () => request<User>('/auth/me'),
+  completePassword: (password: string) => request<{ token: string; user: User }>('/auth/complete-password', { method: 'POST', body: JSON.stringify({ password }) }),
 };
 
 // Boards
@@ -201,8 +202,8 @@ export const membersApi = {
       method: 'PUT',
       body: JSON.stringify({ role }),
     }),
-  remove: (boardId: string, memberId: string) =>
-    request<void>(`/boards/${boardId}/members/${memberId}`, { method: 'DELETE' }),
+  remove: (boardId: string, memberId: string, review: TransferPayload) =>
+    request<void>(`/boards/${boardId}/members/${memberId}`, { method: 'DELETE', body: JSON.stringify(review) }),
 };
 
 // Activity
@@ -223,4 +224,36 @@ export interface Analytics {
 }
 export const analyticsApi = {
   get: (filters: { boardId?: string; from?: string; to?: string }) => request<Analytics>(`/analytics?${new URLSearchParams(Object.entries(filters).filter(([, value]) => Boolean(value)))}`),
+};
+
+export interface ManagedProject { id: string; name: string; ownerId: string; role?: BoardMember['role']; deletedAt?: string | null; createdAt?: string; }
+export interface PeopleList { items: (User & { projectCount: number; openTasks: number })[]; total: number; page: number; pageSize: number; projects: ManagedProject[]; }
+export interface PersonProfile {
+  user: User; projects: ManagedProject[];
+  summary: { total: number; todo: number; active: number; completed: number; overdue: number };
+  tasks: { id: string; title: string; priority: string; dueDate: string | null; boardId: string; projectName: string; statusCategory: string; canOpen: boolean }[];
+  taskTotal: number; tasksPage: number; pageSize: number; canEdit: boolean;
+  activity: { id: string; action: string; createdAt: string; projectName: string }[];
+  audit: { id: string; action: string; createdAt: string; details: Record<string, unknown> }[];
+}
+export interface TransferPreview {
+  revision: string; user: User;
+  projects: ManagedProject[];
+  candidates: { boardId: string; userId: string; name: string; email: string; role: string }[];
+  tasks: { id: string; title: string; boardId: string; statusCategory: string; assigneeIds: string[] }[];
+}
+export interface TransferPayload { revision: string; transfers: { cardId: string; userId: string }[]; ownerships: { boardId: string; userId: string }[]; }
+export interface AccessCredentials { user: User; temporaryPassword: string; expiresAt: string; }
+const params = (filters: Record<string, string | number | undefined>) => new URLSearchParams(Object.entries(filters).filter(([,v]) => v !== undefined && v !== '').map(([k,v]) => [k,String(v)]));
+export const peopleApi = {
+  projects: () => request<ManagedProject[]>('/users/projects'),
+  list: (filters: Record<string,string | number | undefined>) => request<PeopleList>(`/users?${params(filters)}`),
+  profile: (id: string, filters: Record<string,string | number | undefined> = {}) => request<PersonProfile>(`/users/${id}?${params(filters)}`),
+  create: (data: { name: string; email: string; avatarColor: string; memberships: { boardId: string; role: string }[] }) => request<AccessCredentials>('/users', { method: 'POST', body: JSON.stringify(data) }),
+  edit: (id: string, data: { name: string; email: string; avatarColor: string }) => request<User>(`/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+  preview: (id: string, boardId?: string) => request<TransferPreview>(boardId ? `/boards/${boardId}/members/${id}/removal-preview` : `/users/${id}/deactivation-preview`),
+  transfer: (id: string, data: TransferPayload, boardId?: string) => request<{ transferredTasks: number; transferredProjects: number }>(boardId ? `/boards/${boardId}/members/${id}` : `/users/${id}/deactivate`, { method: boardId ? 'DELETE' : 'POST', body: JSON.stringify(data) }),
+  enroll: (id: string, boardId: string, role: string) => request(`/users/${id}/memberships`, { method: 'POST', body: JSON.stringify({ boardId,role }) }),
+  restore: (id: string) => request<AccessCredentials>(`/users/${id}/restore`, { method: 'POST' }),
+  resetPassword: (id: string) => request<AccessCredentials>(`/users/${id}/reset-password`, { method: 'POST' }),
 };

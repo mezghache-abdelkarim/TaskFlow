@@ -150,3 +150,15 @@ select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmln
 @media (max-width: 760px) { .app-shell { flex-direction: column; }.mobile-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; background: white; border-bottom: 1px solid #e8ebf3; }.app-sidebar { transform: translateX(-100%); width: 260px; transition: transform .15s; }.app-sidebar.is-open { transform: translateX(0); }.sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: #0f172a55; }.app-main { margin-left: 0; min-height: calc(100dvh - 60px); }.dashboard-page { padding: 28px 18px 16px; }.analytics-grid { grid-template-columns: 1fr; gap: 18px; }.dashboard-filters { gap: 12px; padding: 14px; }.filter-label:first-child { width: 100%; }.dashboard-footer { flex-direction: column; gap: 8px; }.board-columns { height: calc(100dvh - 150px); } }
 @media (max-width: 450px) { .project-grid { grid-template-columns: 1fr; }.stat-grid { gap: 10px; }.stat-card { padding: 16px; }.stat-icon { width: 28px; height: 28px; }.panel { padding: 20px; }.filter-label { min-width: 0; flex: 1; }.filter-label input { width: 100%; }.stat-value { font-size: 1.8rem; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* People directory and account-management surfaces */
+.people-table { width: 100%; text-align: left; font-size: .875rem; border-collapse: collapse; }
+.people-table th { color: #64748b; font-weight: 500; padding: 12px; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
+.people-table td { padding: 16px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.people-table tr:last-child td { border-bottom: 0; }
+.people-active, .people-inactive { display: inline-block; font-size: .75rem; font-weight: 600; padding: 4px 9px; border-radius: 6px; }
+.people-active { color: #047857; background: #ecfdf5; }.people-inactive { color: #475569; background: #f1f5f9; }
+.people-select { display: block; width: 100%; background-color: white; color: #334155; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 12px; margin-top: 6px; font-size: .875rem; }
+.people-error { border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; padding: 16px; border-radius: 10px; margin-bottom: 20px; }
+
+.people-timeline { max-height: 500px; overflow-y: auto; }

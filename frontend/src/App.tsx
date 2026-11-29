@@ -1,3 +1,6 @@
+import People from './pages/People';
+import PersonProfile from './pages/PersonProfile';
+import ChangePassword from './pages/ChangePassword';
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/authStore';
@@ -27,6 +30,9 @@ export default function App() {
 
   return (
     <Routes>
+      <Route path="/change-password" element={<ChangePassword />} />
+      <Route path="/people" element={<ProtectedRoute><People /></ProtectedRoute>} />
+      <Route path="/people/:id" element={<ProtectedRoute><PersonProfile /></ProtectedRoute>} />
       <Route path="/login" element={token ? <Navigate to="/" replace /> : <Login />} />
       <Route path="/register" element={token ? <Navigate to="/" replace /> : <Register />} />
       <Route

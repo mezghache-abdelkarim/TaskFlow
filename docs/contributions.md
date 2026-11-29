@@ -14,6 +14,8 @@ Original-source credit: [aaweb.tech](https://aaweb.tech). The original README an
 
 ## TaskFlow changes in this implementation
 
+- People directory, scoped user profiles, global account administration, temporary-password onboarding, audited identity changes, and account restoration.
+- Transactional all-ticket and ownership transfers before soft account deletion or project removal; inactive memberships and preserved historical authorship.
 - TaskFlow SVG identity, responsive sidebar, modernized shared styles, and a productivity overview.
 - Explicit column status categories, permission-scoped analytics, creation-date/project filters, workload and progress calculations.
 - Repairs to viewer authorization, foreign-board resource handling, member IDs, label/column client URLs, and task activity filtering.

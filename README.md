@@ -9,6 +9,8 @@ TaskFlow is a portfolio enhancement of an existing Task Management Board codebas
 ![TaskFlow overview](screenshots/taskflow-overview.png)
 ![TaskFlow Kanban](screenshots/taskflow-board.png)
 ![TaskFlow task details](screenshots/taskflow-task.png)
+![TaskFlow people](screenshots/taskflow-people.png)
+![TaskFlow user profile](screenshots/taskflow-profile.png)
 
 Run `make screenshots` against the running seeded demo to refresh these images.
 
@@ -21,10 +23,12 @@ The original screenshots remain in `screenshots/01.png` through `03.png`; the ne
 - Task and column drag-and-drop, keyboard ordering, and a task move menu.
 - Task descriptions, four priorities, due dates, multiple assignees, board-scoped labels, comments, checklists, and activity history.
 - JWT registration/login, current-user lookup, protected routes, password hashing, and validation.
+- People directory and profiles, scoped membership/workload views, managed account creation, and mandatory first-login password setup.
+- Global account administration with audited edits, access resets, restoration, and soft deletion after reviewed ticket and ownership transfers.
 - Overview with totals, completed/active/overdue counts, completion rate, status/priority distributions, member workload, and project progress.
 - Project and creation-date filters, responsive navigation, accessible dialogs, loading/empty/error states, and failed-move recovery.
 
-Inviting a member adds an **already registered account** by email; no email service is required. Roles belong to projects. There is no global administrator or separate reusable-team hierarchy.
+Inviting a member adds an **already registered account** by email; no email service is required. Roles belong to projects. Global administrators manage account identity and lifecycle through People. They still need project membership to open ordinary boards. There is no separate reusable-team hierarchy.
 
 ## Stack and architecture
 
@@ -86,11 +90,13 @@ All application commands execute in Docker containers through Compose. The setup
 |---|---|
 | `make help` | Show available commands. |
 | `make setup` | Generate configuration, build, start, migrate, and seed locally. |
+| `make run` | Start the app and open a persistent tmux split: shell beside live logs. |
 | `make up` / `make down` | Start/stop; preserve database volumes. |
 | `make build` | Build application and tooling images using lockfiles. |
 | `make restart` | Restart the existing API/frontend containers. |
 | `make logs` / `make ps` | Follow logs / inspect service status. |
 | `make migrate` | Apply pending database migrations. |
+| `make admin EMAIL=user@example.com` | Grant global administration to an existing active account through the operator CLI. |
 | `make seed` | Insert missing demo records without replacing user edits. |
 | `make seed-test` | Reset deterministic fixtures in `taskflow_test` only. |
 | `make reset-db` | Prompt for `taskflow_dev` before resetting local development data. |
@@ -99,6 +105,14 @@ All application commands execute in Docker containers through Compose. The setup
 | `make lint` / `make typecheck` | Non-rewriting source checks. |
 | `make check` | Build, lint, typecheck, API tests, and browser tests. |
 | `make clean` | Stop stacks and remove generated artifacts; retain database volumes. |
+
+For a terminal that stays open with a shell and live service logs side by side, install **tmux** on the host and run:
+
+```sh
+make run
+```
+
+Click a pane to select it, or use `Ctrl+b` then an arrow key. Detach with `Ctrl+b` then `d`; TaskFlow and the terminal session keep running. Run `make run` again to return to the same workspace. If a logs pane exits, it stays visible; run `make logs` from the shell pane to resume logs. `make down` stops the application without closing your terminal session.
 
 After source or dependency changes, use `make build` followed by `make up`; containers run compiled source. `make restart` does not rebuild images.
 
@@ -117,7 +131,7 @@ Synchronization is disabled in every environment. A one-shot migration service m
 
 A fresh database uses the baseline followed by the TaskFlow migration. **Existing pre-migration databases need a backup and baseline review**; follow [the adoption procedure](docs/architecture.md#existing-database-adoption). Do not reset an existing database to avoid migration review.
 
-`make seed` loads 11 fictional users, 5 project boards, 20 columns, 100 tasks, 150 comments, 30 checklists, 90 checklist items, 10 labels, and 200 activity records. Deterministic IDs and a persistent reference date make repeat runs idempotent. It preserves existing seed records and user edits, inserts missing records transactionally, and aborts on account identity conflicts.
+`make seed` loads 11 active fictional users plus one inactive former member, 5 project boards, 20 columns, 100 tasks, 150 comments, 30 checklists, 90 checklist items, 10 labels, and 200 activity records. Deterministic IDs and a persistent reference date make repeat runs idempotent. It preserves existing seed records and user edits, inserts missing records transactionally, and aborts on account identity conflicts.
 
 ### Development-only demo accounts
 
@@ -125,13 +139,36 @@ Password for all demo accounts: **`TaskFlowDemo123!`**.
 
 | Account | Project persona |
 |---|---|
-| `admin@example.com` | Board administrator across demo projects |
+| `admin@example.com` | Global account administrator and board administrator across demo projects |
 | `alex@example.com` | Project manager; owner of three projects |
 | `sam@example.com` | Project manager; owner of two projects |
 | `jordan@example.com`, `riley@example.com`, `casey@example.com`, `avery@example.com`, `jamie@example.com`, `drew@example.com`, `skyler@example.com` | Team members |
 | `quinn@example.com` | Viewer |
 
-These accounts are for a local demonstration only. They have no global administration privileges. Due dates and creation history are relative to the first demo seed; rerunning a seed does not move dates forward.
+These accounts are for a local demonstration only. `admin@example.com` has global account administration; other accounts have only project roles. Due dates and creation history are relative to the first demo seed; rerunning a seed does not move dates forward.
+
+## People, account access, and departure transfers
+
+**People** appears in the sidebar for global administrators and project owners/admins. Owners/admins see profiles, memberships, assigned tickets, workload, and activity only for projects they manage. Global administrators can manage all accounts and memberships, but opening a board still requires project membership.
+
+- Owners/admins can create users directly into managed projects. Global administrators may also create accounts without a project.
+- Only global administrators edit existing account names, emails, and avatar colors, or reset/restore/deactivate accounts.
+- A generated temporary password is shown once, expires after 24 hours, and must be replaced at first login. Share credentials privately; no email delivery is configured.
+- Deactivation is **soft deletion only**. Review every currently assigned ticket, including completed tickets, select replacements, transfer project ownership where necessary, and confirm. Missing or stale transfers are rejected without partial changes.
+- Project-member removal uses the same review, scoped to that project. Owners can transfer ownership and leave; project admins cannot remove the owner.
+- Shared-task replacements preserve other assignees and avoid duplicate assignments. Original creators, comments, and activity authors remain unchanged.
+- Restoring an account issues fresh temporary access; project memberships remain inactive and transferred tickets are not reclaimed. Re-enrollment is explicit.
+- Global administrators cannot deactivate themselves. Access resets invalidate existing sessions; ask another global administrator to reset your own access.
+
+For an existing non-demo installation, after migrating, bootstrap the first global administrator using an existing active account:
+
+```sh
+make admin EMAIL=your-existing-account@example.com
+```
+
+This is an operator command, not a public registration option. Migrations default existing users to regular accounts and preserve their project roles. The demo seed grants global administration only to the known fictional `admin@example.com` identity. `former@example.com` illustrates an inactive account and cannot log in.
+
+See [People API and lifecycle details](docs/people.md) for endpoint contracts, transfer concurrency, and audit rules.
 
 ## Analytics semantics
 

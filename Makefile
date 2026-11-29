@@ -2,7 +2,7 @@
 .NOTPARALLEL:
 DC = docker compose
 TC = docker compose -f compose.test.yml
-.PHONY: screenshots help setup up down build restart logs ps migrate seed seed-test reset-db test test-api test-e2e lint typecheck check clean test-ready
+.PHONY: admin run screenshots help setup up down build restart logs ps migrate seed seed-test reset-db test test-api test-e2e lint typecheck check clean test-ready
 help: ## List commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z0-9-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 setup: ## Generate local secrets; build, migrate, start, and seed
@@ -10,6 +10,8 @@ setup: ## Generate local secrets; build, migrate, start, and seed
 	$(MAKE) build up seed
 up: ## Start application and apply migrations
 	$(DC) up -d --wait frontend
+run: up ## Open persistent split-screen terminal: shell and live logs (requires tmux)
+	@sh scripts/workspace.sh
 down: ## Stop application; preserve data
 	$(DC) down
 build: ## Build application and tooling images
@@ -22,6 +24,8 @@ ps: ## Show services
 	$(DC) ps
 migrate: ## Run pending migrations
 	$(DC) run --rm migrate
+admin: ## Promote existing active account: make admin EMAIL=user@example.com
+	$(DC) run --rm -e ADMIN_EMAIL="$(EMAIL)" migrate node dist/scripts/admin.js
 seed: ## Load local demonstration data
 	$(DC) run --rm migrate node dist/scripts/maintenance.js seed
 seed-test: ## Reset isolated test fixtures

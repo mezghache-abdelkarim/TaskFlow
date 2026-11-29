@@ -12,6 +12,7 @@ interface AuthState {
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
   loadFromStorage: () => Promise<void>;
+  acceptSession: (session: { token: string; user: User }) => void;
   setUser: (user: User) => void;
   clearError: () => void;
 }
@@ -75,6 +76,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }
   },
 
+  acceptSession: ({ user, token }) => { localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user)); set({ user, token, error: null }); },
   setUser: (user: User) => set({ user }),
   clearError: () => set({ error: null }),
 }));

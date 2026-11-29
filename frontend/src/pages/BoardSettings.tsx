@@ -1,3 +1,4 @@
+import TransferModal from '../components/people/TransferModal';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Trash2, Save } from 'lucide-react';
@@ -18,6 +19,7 @@ export default function BoardSettings() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user: currentUser } = useAuthStore();
+  const [removeTarget, setRemoveTarget] = useState<string | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -124,15 +126,7 @@ export default function BoardSettings() {
     }
   };
 
-  const handleRemoveMember = async (memberId: string) => {
-    if (!board || !confirm('Remove this member?')) return;
-    try {
-      await membersApi.remove(board.id, members.find(m => m.id === memberId)!.userId);
-      setMembers(members.filter((m) => m.id !== memberId));
-    } catch {
-      // Error
-    }
-  };
+  const handleRemoveMember = (memberId: string) => setRemoveTarget(members.find(m => m.id === memberId)!.userId);
 
   const handleDeleteBoard = async () => {
     if (!board || !confirm(`Delete board "${board.name}"? This cannot be undone.`)) return;
@@ -171,6 +165,7 @@ export default function BoardSettings() {
 
   return (
     <Layout>
+      {removeTarget && <TransferModal userId={removeTarget} boardId={board!.id} onClose={() => setRemoveTarget(null)} onComplete={() => { setMembers(members.filter(m => m.userId !== removeTarget)); setRemoveTarget(null); }} />}
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
           <button

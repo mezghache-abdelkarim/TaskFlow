@@ -1,4 +1,27 @@
-# Local validation — 2026-11-28
+# Local validation — 2026-11-29
+
+The People/account-lifecycle feature was validated locally in Docker. Hosted GitHub Actions and production deployment were not executed.
+
+| Check | Result |
+|---|---|
+| API regression suite | 23 Playwright tests passed |
+| Chromium browser suite | 12 Playwright tests passed |
+| Backend and frontend builds | Passed |
+| Backend and frontend lint and TypeScript checks | Passed |
+| Migration on the retained local demo database | Passed without resetting project/task data |
+| Test migrations and maintenance guards | Passed |
+| Operator global-admin bootstrap | Passed for the existing fictional demo administrator |
+| Demo data | 12 accounts: 11 active and 1 inactive; 1 active global administrator; 5 projects and 100 tasks retained |
+| Screenshots | People directory and profile captured and visually inspected; existing screenshots refreshed |
+| Whitespace validation | `git diff --check` passed |
+
+New API coverage includes global/project permission separation, scoped counts and hidden-project isolation, account creation, first-login password setup and expiry, session invalidation, strict identity updates, completed/shared-ticket transfers, stale-review rejection, invalid-recipient rollback, concurrent assignment/deactivation, project-only removal, ownership transfer, preserved inactive authors, restoration without memberships or reclaimed work, and rejection of unreviewed/hard deletion.
+
+New browser coverage includes People/profile navigation, account creation and identity editing, a separate user completing password setup, scope restrictions, completed-ticket transfer confirmation, restoration, and mobile layout. The earlier Kanban/auth/dashboard suite continues to pass.
+
+Existing dependency-audit limitations remain documented in architecture.md; no new dependencies were introduced for People management. Test HTML/JUnit reports and failure artifacts are generated in the existing ignored report directories.
+
+## Earlier baseline validation — 2026-11-28
 
 This record describes checks executed in the supplied workspace. It does not claim a hosted GitHub Actions run or production deployment.
 

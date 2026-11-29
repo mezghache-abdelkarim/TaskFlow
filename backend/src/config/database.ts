@@ -1,3 +1,5 @@
+import { People1780000000002 } from '../migrations/1780000000002-People';
+import { AccountAudit } from '../entities/AccountAudit';
 import { Initial1780000000000 } from '../migrations/1780000000000-Initial';
 import { TaskFlow1780000000001 } from '../migrations/1780000000001-TaskFlow';
 import { DataSource } from 'typeorm';
@@ -21,10 +23,11 @@ export const AppDataSource = new DataSource({
   username: env.DB_USER,
   password: env.DB_PASS,
   synchronize: false,
-  migrations: [Initial1780000000000, TaskFlow1780000000001],
+  migrations: [Initial1780000000000, TaskFlow1780000000001, People1780000000002],
   logging: false,
   entities: [
     User,
+    AccountAudit,
     Board,
     BoardMember,
     BoardColumn,

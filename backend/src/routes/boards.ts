@@ -1,3 +1,5 @@
+import { PeopleService } from '../services/PeopleService';
+import { transferSchema } from './users';
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { validate } from '../middleware/validation';
@@ -95,7 +97,7 @@ router.post('/:id/members', validate(addMemberSchema), async (req: Request, res:
   const id = p(req.params.id);
   await requireRole(id, req.user!.id, ['owner', 'admin']);
   const { email, role } = req.body;
-  const member = await BoardService.addMember(id, email, role);
+  const member = await BoardService.addMember(id, email, role, req.user!.id);
   res.status(201).json(member);
 });
 
@@ -104,16 +106,19 @@ router.put('/:boardId/members/:userId', validate(updateMemberSchema), async (req
   const boardId = p(req.params.boardId);
   const userId = p(req.params.userId);
   await requireRole(boardId, req.user!.id, ['owner']);
-  const member = await BoardService.updateMemberRole(boardId, userId, req.body.role);
+  const member = await BoardService.updateMemberRole(boardId, userId, req.body.role, req.user!.id);
   res.json(member);
 });
 
 // DELETE /api/boards/:boardId/members/:userId
-router.delete('/:boardId/members/:userId', async (req: Request, res: Response) => {
+router.get('/:boardId/members/:userId/removal-preview', async (req: Request, res: Response) => {
+  res.json(await PeopleService.preview(req.user!.id, p(req.params.userId), p(req.params.boardId)));
+});
+
+router.delete('/:boardId/members/:userId', validate(transferSchema), async (req: Request, res: Response) => {
   const boardId = p(req.params.boardId);
   const userId = p(req.params.userId);
-  await requireRole(boardId, req.user!.id, ['owner', 'admin']);
-  await BoardService.removeMember(boardId, userId);
+  await BoardService.removeMember(boardId, userId, req.user!.id, req.body);
   res.status(204).send();
 });
 

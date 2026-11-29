@@ -1,4 +1,5 @@
 import {
+  DeleteDateColumn,
   Entity,
   PrimaryGeneratedColumn,
   Column,
@@ -34,6 +35,9 @@ export class BoardMember {
   @ManyToOne(() => User)
   @JoinColumn({ name: 'userId' })
   user!: User;
+
+  @DeleteDateColumn({ type: 'timestamp', nullable: true })
+  deletedAt!: Date | null;
 
   @CreateDateColumn()
   createdAt!: Date;

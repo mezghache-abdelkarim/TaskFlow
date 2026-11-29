@@ -6,7 +6,7 @@ export class AnalyticsService {
     const params = [userId, filters.boardId || null, filters.from || null, filters.to || null, asOf.toISOString().slice(0, 10)];
     // EXISTS scopes each task before aggregation, avoiding multiplication by memberships or assignees.
     const cohort = `WITH accessible AS (
-      SELECT b.id, b.name FROM boards b WHERE EXISTS (SELECT 1 FROM board_members m WHERE m."boardId"=b.id AND m."userId"=$1)
+      SELECT b.id, b.name FROM boards b WHERE EXISTS (SELECT 1 FROM board_members m WHERE m."boardId"=b.id AND m."userId"=$1 AND m."deletedAt" IS NULL)
       AND ($2::uuid IS NULL OR b.id=$2)
     ), cohort AS (
       SELECT c.*, col."boardId", col."statusCategory" FROM cards c JOIN columns col ON col.id=c."columnId"
@@ -30,7 +30,7 @@ export class AnalyticsService {
         FROM users u JOIN board_members m ON m."userId"=u.id JOIN accessible b ON b.id=m."boardId"
         LEFT JOIN card_assignees a ON a."usersId"=u.id
         LEFT JOIN cohort c ON c.id=a."cardsId" AND c."boardId"=b.id AND c."statusCategory"<>'done'
-        GROUP BY u.id,u.name ORDER BY u.name`, params);
+        WHERE m."deletedAt" IS NULL AND u."deletedAt" IS NULL GROUP BY u.id,u.name ORDER BY u.name`, params);
       const [unassigned] = await manager.query(`${base} SELECT COUNT(*)::int AS count FROM cohort c
         WHERE c."statusCategory"<>'done' AND NOT EXISTS (SELECT 1 FROM card_assignees a WHERE a."cardsId"=c.id)`, params);
       const rate = (completed: number, total: number) => total ? Math.round(completed / total * 1000) / 10 : 0;

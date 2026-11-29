@@ -1,3 +1,4 @@
+import { hydrateAuthors } from './history';
 import { requireCardRole } from '../middleware/authorization';
 import { AppDataSource } from '../config/database';
 import { Comment } from '../entities/Comment';
@@ -9,11 +10,13 @@ const cardRepo = () => AppDataSource.getRepository(Card);
 
 export class CommentService {
   static async getComments(cardId: string) {
-    return commentRepo().find({
+    const rows = await commentRepo().find({
       where: { cardId },
       relations: ['user'],
       order: { createdAt: 'DESC' },
     });
+    await hydrateAuthors(rows, 'userId', 'user');
+    return rows;
   }
 
   static async createComment(cardId: string, userId: string, content: string) {
