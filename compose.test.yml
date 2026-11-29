@@ -1,0 +1,61 @@
+name: taskflow-tests
+x-env: &test-env
+  NODE_ENV: test
+  DB_HOST: test-db
+  DB_PORT: 5432
+  DB_NAME: taskflow_test
+  DB_USER: taskflow_test
+  DB_PASS: isolated-test-password-only
+  JWT_SECRET: isolated-test-signing-secret-not-for-production
+  CORS_ORIGIN: http://frontend
+  TRUST_PROXY: 1
+  PORT: 3000
+services:
+  test-db:
+    image: postgres:16.13-alpine
+    environment:
+      POSTGRES_DB: taskflow_test
+      POSTGRES_USER: taskflow_test
+      POSTGRES_PASSWORD: isolated-test-password-only
+    volumes: [testdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U taskflow_test -d taskflow_test]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  migrate:
+    build: {context: ., dockerfile: docker/api/Dockerfile}
+    environment: *test-env
+    command: [node, dist/scripts/maintenance.js, migrate]
+    depends_on:
+      test-db: {condition: service_healthy}
+  api:
+    build: {context: ., dockerfile: docker/api/Dockerfile}
+    environment: *test-env
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  frontend:
+    build: {context: ., dockerfile: docker/frontend/Dockerfile}
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1/]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  playwright:
+    build: {context: ., dockerfile: docker/playwright/Dockerfile}
+    environment:
+      BASE_URL: http://frontend
+    volumes:
+      - ./test-results:/app/test-results
+      - ./playwright-report:/app/playwright-report
+    depends_on:
+      frontend: {condition: service_healthy}
+volumes:
+  testdata:
