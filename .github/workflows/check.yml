@@ -1,0 +1,43 @@
+name: TaskFlow checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Prepare private local configuration
+        run: docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/workspace" node:24.13.0-alpine node /workspace/scripts/setup.mjs
+      - name: Validate configuration
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.test.yml config --quiet
+      - name: Install dependencies and build application/tooling
+        run: make build
+      - name: Lint and validate TypeScript
+        run: make lint typecheck
+      - name: Migrations and API tests
+        run: make test-api
+      - name: Browser E2E tests
+        run: make test-e2e
+      - name: Collect service logs
+        if: always()
+        run: |
+          mkdir -p test-results
+          docker compose -f compose.test.yml logs --no-color > test-results/services.log 2>&1
+      - name: Upload reports and failure artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: taskflow-test-evidence
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+      - name: Stop isolated test stack
+        if: always()
+        run: docker compose -f compose.test.yml down -v --remove-orphans

@@ -1,0 +1,12 @@
+{
+  "name": "taskflow-tests",
+  "private": true,
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "typescript": "5.8.3",
+    "@types/node": "24.0.3"
+  }
+}

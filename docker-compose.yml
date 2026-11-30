@@ -1,0 +1,74 @@
+name: taskflow
+x-api-environment: &api-environment
+  NODE_ENV: ${NODE_ENV:-development}
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_NAME: ${DB_NAME:-taskflow_dev}
+  DB_USER: ${DB_USER:-taskflow}
+  DB_PASS: ${DB_PASS:?Run make setup to generate .env}
+  JWT_SECRET: ${JWT_SECRET:?Run make setup to generate .env}
+  CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3003}
+  TRUST_PROXY: 1
+  PORT: 3000
+services:
+  db:
+    image: postgres:16.13-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-taskflow_dev}
+      POSTGRES_USER: ${DB_USER:-taskflow}
+      POSTGRES_PASSWORD: ${DB_PASS:?Run make setup}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build: {context: ., dockerfile: docker/api/Dockerfile}
+    environment: *api-environment
+    command: [node, dist/scripts/maintenance.js, migrate]
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    build: {context: ., dockerfile: docker/api/Dockerfile}
+    environment: *api-environment
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  frontend:
+    build: {context: ., dockerfile: docker/frontend/Dockerfile}
+    ports: ['127.0.0.1:${FRONTEND_PORT:-3003}:80']
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1/]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+  tooling:
+    profiles: [tools]
+    build: {context: ., dockerfile: docker/api/Dockerfile, target: tooling}
+  frontend-tooling:
+    profiles: [tools]
+    build: {context: ., dockerfile: docker/frontend/Dockerfile, target: build}
+  playwright:
+    profiles: [tools]
+    build: {context: ., dockerfile: docker/playwright/Dockerfile}
+    environment:
+      BASE_URL: http://frontend
+      SCREENSHOT_DIR: /app/screenshots
+      CAPTURE_ORIGIN: ${CORS_ORIGIN:-http://localhost:3003}
+    volumes:
+      - ./screenshots:/app/screenshots
+      - ./test-results:/app/test-results
+      - ./playwright-report:/app/playwright-report
+    depends_on:
+      frontend: {condition: service_healthy}
+volumes:
+  pgdata:
