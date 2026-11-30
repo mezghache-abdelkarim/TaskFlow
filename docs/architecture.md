@@ -62,3 +62,7 @@ The validation audit reports no runtime dependency advisories for the pruned API
 ## People and lifecycle concurrency
 
 See [People management](people.md). Existing board writers and lifecycle operations share a transaction-scoped advisory gate. Account operations additionally lock affected users in ID order, then boards in ID order, re-read permissions and the reviewed assignment set, and commit transfers with deactivation. The gate deliberately serializes writes for this small portfolio application; replacing it with finer locking requires equivalent race tests.
+
+## Workspace UX release
+
+[Workspace contracts](workspace.md) document the new admin and personal routes. WorkspaceService queries the existing schema; no migration or new table is required. Admin metadata capabilities derive from active board memberships. Personal writes use the existing lifecycle advisory gate and write account audit events. Password rotation reuses AuthService session issuance and authentication-version invalidation. Inter 4.1 and its license are vendored locally.

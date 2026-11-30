@@ -5,7 +5,7 @@ import type {
 
 const API_BASE = '/api';
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, inline = false): Promise<T> {
   const token = localStorage.getItem('token');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -27,7 +27,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({ message: res.statusText }));
     const message = body.message || body.error || `Request failed: ${res.status}`;
-    window.dispatchEvent(new CustomEvent('taskflow:error', { detail: message }));
+    if (!inline) window.dispatchEvent(new CustomEvent('taskflow:error', { detail: message }));
     throw new Error(message);
   }
 
@@ -56,7 +56,7 @@ export const boardsApi = {
   list: () => request<Board[]>('/boards'),
   get: (id: string) => request<Board>(`/boards/${id}`),
   create: (data: { name: string; description?: string }) =>
-    request<Board>('/boards', { method: 'POST', body: JSON.stringify(data) }),
+    request<Board>('/boards', { method: 'POST', body: JSON.stringify(data) }, true),
   update: (id: string, data: Partial<Pick<Board, 'name' | 'description'>>) =>
     request<Board>(`/boards/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   delete: (id: string) =>
@@ -256,4 +256,27 @@ export const peopleApi = {
   enroll: (id: string, boardId: string, role: string) => request(`/users/${id}/memberships`, { method: 'POST', body: JSON.stringify({ boardId,role }) }),
   restore: (id: string) => request<AccessCredentials>(`/users/${id}/restore`, { method: 'POST' }),
   resetPassword: (id: string) => request<AccessCredentials>(`/users/${id}/reset-password`, { method: 'POST' }),
+};
+
+export interface AdminProject {
+  id:string; name:string; description:string|null; ownerId:string; ownerName:string;
+  createdAt:string; memberCount:number; cardCount:number; canOpen:boolean; canManageSettings:boolean;
+}
+export interface AdminOverview {
+  counts:{activeUsers:number;inactiveUsers:number;projects:number;awaitingPasswordSetup:number};
+  activity:{id:string;action:string;createdAt:string;actorName:string;targetName:string;targetId:string}[];
+}
+export interface MyTask {
+  id:string;title:string;priority:Card['priority'];dueDate:string|null;statusCategory:BoardColumn['statusCategory'];boardId:string;projectName:string;role:BoardMember['role'];
+}
+export interface MyTasksResult {
+  items:MyTask[];counts:Record<'open'|'overdue'|'due-soon'|'completed',number>;total:number;page:number;pageSize:number;
+  projects:{id:string;name:string}[];asOf:string;
+}
+export const workspaceApi={
+  overview:() => request<AdminOverview>('/admin/overview',{},true),
+  projects:(filters:Record<string,string|number|undefined>) => request<{items:AdminProject[];total:number;page:number;pageSize:number;owners:{id:string;name:string}[]}>(`/admin/projects?${params(filters)}`,{},true),
+  tasks:(filters:Record<string,string|number|undefined>) => request<MyTasksResult>(`/me/tasks?${params(filters)}`,{},true),
+  profile:(data:{name:string;avatarColor:string}) => request<User>('/me/profile',{method:'PATCH',body:JSON.stringify(data)},true),
+  password:(currentPassword:string,password:string) => request<{user:User;token:string}>('/me/password',{method:'POST',body:JSON.stringify({currentPassword,password})},true),
 };

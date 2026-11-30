@@ -1,0 +1,20 @@
+import { useState } from 'react';
+import { NavLink,useLocation } from 'react-router-dom';
+import { ShieldCheck,UserRound } from 'lucide-react';
+import { useAuthStore } from '../store/authStore';
+import { workspaceApi } from '../api/client';
+import Layout from '../components/Layout';
+import PageHeader from '../components/workspace/PageHeader';
+import Input from '../components/ui/Input';
+import Button from '../components/ui/Button';
+import Avatar from '../components/ui/Avatar';
+export default function PersonalSettings(){
+  const {user,setUser,acceptSession}=useAuthStore();const security=useLocation().pathname.endsWith('/security');
+  const [name,setName]=useState(user?.name || ''),[color,setColor]=useState(user?.avatarColor || '#4F46E5'),[current,setCurrent]=useState(''),[password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
+  const [error,setError]=useState(''),[saved,setSaved]=useState(''),[busy,setBusy]=useState(false);
+  return <Layout><div className="dashboard-page settings-page"><PageHeader eyebrow="YOUR ACCOUNT" title="Personal settings" description="Make your profile feel like you, and keep your account secure."/><nav className="view-tabs mb-6" aria-label="Personal settings"><NavLink to="/settings/profile" className={!security?'selected':''}><UserRound size={17}/>Profile</NavLink><NavLink to="/settings/security" className={security?'selected':''}><ShieldCheck size={17}/>Password & security</NavLink></nav><section className="panel settings-panel" key={security?'security':'profile'}><h2 className="text-lg font-semibold mb-2">{security?'Change password':'Your profile'}</h2><p className="text-sm text-slate-500 mb-6">{security?'Confirm your current password to choose a new one. Other sessions will be signed out; this browser will stay signed in.':'Your name and avatar appear on project memberships, assignments, and comments.'}</p>
+    <form className="space-y-5" onSubmit={async e=>{e.preventDefault();setError('');setSaved('');if(security&&password!==confirm){setError('Passwords do not match');return;}setBusy(true);try{if(security){acceptSession(await workspaceApi.password(current,password));setCurrent('');setPassword('');setConfirm('');setSaved('Password changed. Other sessions are signed out.');}else{setUser(await workspaceApi.profile({name,avatarColor:color}));setSaved('Profile saved.');}}catch(e){setError(e instanceof Error?e.message:'Could not save changes');}finally{setBusy(false);}}}>
+      {security?<><Input label="Current password" type="password" required autoComplete="current-password" value={current} onChange={e=>setCurrent(e.target.value)} error={error.includes('Current password')?error:undefined}/><Input label="New password" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)}/><Input label="Confirm new password" type="password" required minLength={8} autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} error={error==='Passwords do not match'?error:undefined}/><p className="text-sm text-slate-500">Use at least eight characters with uppercase, lowercase, and a number. Passwords may contain up to 72 UTF-8 bytes.</p></>:<><div className="flex gap-4 items-center"><Avatar name={name} color={color} size="lg"/><span className="text-sm text-slate-500">Profile preview</span></div><Input label="Your name" value={name} maxLength={100} required onChange={e=>setName(e.target.value)}/><Input label="Avatar color" type="color" value={color} onChange={e=>setColor(e.target.value)}/><Input label="Email address" type="email" value={user?.email || ''} readOnly/><p className="text-sm text-slate-500">Contact a global administrator to change your email address.</p></>}
+      {error&&!error.includes('Current password')&&error!=='Passwords do not match'&&<p role="alert" className="form-error">{error}</p>}{saved&&<p role="status" className="save-feedback">{saved}</p>}<div className="dialog-actions"><Button type="submit" loading={busy} disabled={!security&&!name.trim()}>{security?'Change password':'Save profile'}</Button></div>
+    </form></section></div></Layout>;
+}

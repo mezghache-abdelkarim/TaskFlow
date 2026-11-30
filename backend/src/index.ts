@@ -1,3 +1,4 @@
+import { adminRouter, meRouter } from './routes/workspace';
 import { router as usersRouter } from './routes/users';
 import 'reflect-metadata';
 import express from 'express';
@@ -67,6 +68,8 @@ async function bootstrap() {
     app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
     app.use('/api/auth', authRouter);
     app.use('/api/analytics', analyticsRouter);
+    app.use('/api/admin', adminRouter);
+    app.use('/api/me', meRouter);
     app.use('/api/users', usersRouter);
     app.use('/api/boards', boardsRouter);
     app.use('/api', columnsRouter);

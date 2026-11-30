@@ -30,3 +30,7 @@ test-results/
 *.tsbuildinfo
 # Generated tool caches
 .cache/
+
+# Repository-local assistant instructions and skills
+/AGENTS.md
+/.agent-local/

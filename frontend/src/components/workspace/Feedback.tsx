@@ -1,0 +1,5 @@
+import Button from '../ui/Button';
+export function ErrorState({message,onRetry}:{message:string;onRetry?:()=>void}) { return <div role="alert" className="people-error flex justify-between items-center gap-3"><span>{message}</span>{onRetry && <Button variant="ghost" onClick={onRetry}>Retry</Button>}</div>; }
+export function LoadingState({label='Loading…'}:{label?:string}) { return <div role="status" className="panel flex gap-3 items-center"><span className="loading-dot" aria-hidden="true" />{label}</div>; }
+export function EmptyState({title,description}:{title:string;description:string}) { return <div className="empty-state"><h2>{title}</h2><p>{description}</p></div>; }
+export function Pagination({page,total,pageSize,onPage}:{page:number;total:number;pageSize:number;onPage:(page:number)=>void}) { return <nav className="pagination" aria-label="Pagination"><Button variant="ghost" disabled={page===1} onClick={() => onPage(page-1)}>Previous</Button><span>Page {page} of {Math.max(1,Math.ceil(total/pageSize))} · {total} results</span><Button variant="ghost" disabled={page*pageSize>=total} onClick={() => onPage(page+1)}>Next</Button></nav>; }

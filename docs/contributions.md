@@ -26,3 +26,7 @@ Original-source credit: [aaweb.tech](https://aaweb.tech). The original README an
 - Compatible dependency security updates; Zod 4 replaces Zod 3 to address the reported validation-library advisory, preserving the validation approach.
 
 This implementation was completed with AI assistance. A portfolio author should describe their own review, design decisions, testing, and subsequent work accurately; the existence of these changes does not establish sole human authorship.
+
+## Workspace UX release
+
+Added a global administration overview and metadata directory, My Tasks with deadline views and task return context, searchable project cards, tabbed project settings including workflow controls, personal profile/security settings, and URL-backed board filters that disable drag while active. Reused existing People, lifecycle transfers, task dialogs, and column APIs. Self-hosted Inter 4.1 includes its original license. See [workspace contracts](workspace.md).

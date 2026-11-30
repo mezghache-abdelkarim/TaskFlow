@@ -11,9 +11,10 @@ interface BoardCardProps {
   card: Card;
   onClick: () => void;
   isDragOverlay?: boolean;
+  dragDisabled?: boolean;
 }
 
-export default function BoardCard({ card, onClick, isDragOverlay = false }: BoardCardProps) {
+export default function BoardCard({ card, onClick, isDragOverlay = false, dragDisabled = false }: BoardCardProps) {
   const { canEdit } = useBoardAccess();
   const done = useBoardStore(s => s.board?.columns?.find(c => c.id === card.columnId)?.statusCategory === 'done');
   const {
@@ -26,7 +27,7 @@ export default function BoardCard({ card, onClick, isDragOverlay = false }: Boar
   } = useSortable({
     id: card.id,
     data: { type: 'card', card },
-    disabled: isDragOverlay || !canEdit,
+    disabled: isDragOverlay || !canEdit || dragDisabled,
   });
 
   const style = {
@@ -48,7 +49,7 @@ export default function BoardCard({ card, onClick, isDragOverlay = false }: Boar
       style={style}
       {...attributes}
       {...listeners}
-      role="button" aria-disabled={false} tabIndex={0} aria-label={`Open task ${card.title}`}
+      data-drag-disabled={dragDisabled || !canEdit} role="button" aria-disabled={false} tabIndex={0} aria-label={`Open task ${card.title}`}
       onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); onClick(); } else listeners?.onKeyDown?.(e); }}
       onClick={(e) => {
         e.stopPropagation();

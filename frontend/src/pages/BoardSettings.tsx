@@ -1,6 +1,7 @@
+import WorkflowSettings from '../components/projects/WorkflowSettings';
 import TransferModal from '../components/people/TransferModal';
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Trash2, Save } from 'lucide-react';
 import type { Board, Label, BoardMember } from '../types';
 import { boardsApi, labelsApi, membersApi } from '../api/client';
@@ -18,6 +19,9 @@ const PRESET_COLORS = [
 export default function BoardSettings() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [params,setParams]=useSearchParams();
+  const tab=params.get('tab')||'general';
+  const [saved,setSaved]=useState('');
   const { user: currentUser } = useAuthStore();
   const [removeTarget, setRemoveTarget] = useState<string | null>(null);
   const [board, setBoard] = useState<Board | null>(null);
@@ -64,6 +68,7 @@ export default function BoardSettings() {
     setSaving(true);
     try {
       await boardsApi.update(board.id, { name: name.trim(), description: description.trim() });
+      setSaved('Project details saved.');
     } catch {
       // Error
     } finally {
@@ -95,6 +100,7 @@ export default function BoardSettings() {
 
   const handleDeleteLabel = async (labelId: string) => {
     try {
+      if(!confirm('Delete this label from the project and its tasks?'))return;
       await labelsApi.delete(board!.id, labelId);
       setLabels(labels.filter((l) => l.id !== labelId));
     } catch {
@@ -165,7 +171,7 @@ export default function BoardSettings() {
 
   return (
     <Layout>
-      {removeTarget && <TransferModal userId={removeTarget} boardId={board!.id} onClose={() => setRemoveTarget(null)} onComplete={() => { setMembers(members.filter(m => m.userId !== removeTarget)); setRemoveTarget(null); }} />}
+      {removeTarget && <TransferModal userId={removeTarget} boardId={board!.id} onClose={() => setRemoveTarget(null)} onComplete={() => { if(removeTarget===currentUser?.id)navigate('/projects'); else setMembers(members.filter(m => m.userId !== removeTarget)); setRemoveTarget(null); }} />}
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
           <button
@@ -176,10 +182,11 @@ export default function BoardSettings() {
             Back to board
           </button>
 
-          <h1 className="text-2xl font-bold text-slate-900 mb-8">Board Settings</h1>
+          <p className="page-eyebrow">{board.name}</p><h1 className="text-2xl font-bold text-slate-900 mb-6">Project settings</h1>
+          <nav className="view-tabs" aria-label="Project settings">{[['general','General'],['people','People & roles'],['labels','Labels'],['workflow','Workflow'],['danger','Danger zone']].filter(([key])=>key!=='danger'||isOwner).map(([key,label])=><button key={key} className={tab===key?'selected':''} aria-current={tab===key?'page':undefined} onClick={()=>{setSaved('');setParams({tab:key});}}>{label}</button>)}</nav>
 
           {/* General */}
-          <section className="mb-10">
+          <section hidden={tab!=='general'} className="mb-10">
             <h2 className="text-lg font-semibold text-slate-800 mb-4">General</h2>
             <div className="space-y-4 bg-white rounded-xl border border-slate-200 p-5">
               <Input
@@ -197,7 +204,8 @@ export default function BoardSettings() {
                   rows={3}
                 />
               </div>
-              <Button onClick={handleSave} loading={saving} size="sm">
+              {saved&&<p role="status" className="save-feedback">{saved}</p>}
+              <Button disabled={!name.trim()} onClick={handleSave} loading={saving} size="sm">
                 <Save className="h-4 w-4" />
                 Save Changes
               </Button>
@@ -205,7 +213,7 @@ export default function BoardSettings() {
           </section>
 
           {/* Members */}
-          <section className="mb-10">
+          <section hidden={tab!=='people'} className="mb-10">
             <h2 className="text-lg font-semibold text-slate-800 mb-4">Members</h2>
             <div className="bg-white rounded-xl border border-slate-200 p-5">
               {/* Invite */}
@@ -214,13 +222,13 @@ export default function BoardSettings() {
                   type="email"
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="Invite by email"
+                  aria-label="Invite by email" placeholder="Invite by email"
                   className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm
                     focus:border-blue-500 focus:ring-1 focus:ring-blue-500/20 focus:outline-none"
                   onKeyDown={(e) => { if (e.key === 'Enter') handleInvite(); }}
                 />
                 <select
-                  value={inviteRole}
+                  aria-label="Invite role" value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value)}
                   className="rounded-lg border border-slate-300 px-2 py-2 text-sm focus:outline-none"
                 >
@@ -238,9 +246,10 @@ export default function BoardSettings() {
                       <p className="text-sm font-medium text-slate-700 truncate">{member.user?.name || 'User'}</p>
                       <p className="text-xs text-slate-400 truncate">{member.user?.email}</p>
                     </div>
-                    {isOwner && member.role !== 'owner' ? (
+                    {member.role !== 'owner' ? (
                       <>
-                        <select
+                        {isOwner?<select
+                          aria-label={`Role for ${member.user?.name}`}
                           value={member.role}
                           onChange={(e) => handleRoleChange(member.id, e.target.value)}
                           className="text-xs border border-slate-200 rounded px-2 py-1 focus:outline-none"
@@ -248,8 +257,8 @@ export default function BoardSettings() {
                           <option value="viewer">Viewer</option>
                           <option value="member">Member</option>
                           <option value="admin">Admin</option>
-                        </select>
-                        <button
+                        </select>:<span className="text-xs capitalize">{member.role}</span>}
+                        <button aria-label={`Remove ${member.user?.name} from project`}
                           onClick={() => handleRemoveMember(member.id)}
                           className="p-1 text-slate-400 hover:text-red-500 transition-colors"
                         >
@@ -268,7 +277,7 @@ export default function BoardSettings() {
           </section>
 
           {/* Labels */}
-          <section className="mb-10">
+          <section hidden={tab!=='labels'} className="mb-10">
             <h2 className="text-lg font-semibold text-slate-800 mb-4">Labels</h2>
             <div className="bg-white rounded-xl border border-slate-200 p-5">
               {/* Create label */}
@@ -357,13 +366,15 @@ export default function BoardSettings() {
             </div>
           </section>
 
+          {tab==='workflow'&&<WorkflowSettings board={board} onRefresh={loadBoard}/>}
           {/* Danger Zone */}
-          {isOwner && <section>
+          {isOwner && <section hidden={tab!=='danger'}>
             <h2 className="text-lg font-semibold text-red-600 mb-4">Danger Zone</h2>
             <div className="bg-white rounded-xl border border-red-200 p-5">
               <p className="text-sm text-slate-600 mb-3">
                 Deleting this board will permanently remove all columns, cards, and data.
               </p>
+              <Button variant="secondary" className="mb-5" onClick={()=>setRemoveTarget(currentUser!.id)}>Transfer ownership and leave project</Button><br/>
               <Button variant="danger" onClick={handleDeleteBoard}>
                 <Trash2 className="h-4 w-4" />
                 Delete Board

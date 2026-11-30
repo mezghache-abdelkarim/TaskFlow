@@ -1,5 +1,6 @@
+import BoardFilters, { filterKeys } from '../components/board/BoardFilters';
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams, useParams } from 'react-router-dom';
 import {
   DndContext,
   DragOverlay,
@@ -34,8 +35,13 @@ export default function BoardView() {
   const { board, loading, error, fetchBoard, reorderColumns, moveCard, clear } = useBoardStore();
   const dragSnapshot = useRef<Board | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag>(null);
-  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
-  const [filterText, setFilterText] = useState('');
+  const [params,setParams]=useSearchParams();
+  const location=useLocation();
+  const selectedCardId=params.get('task');
+  const setSelectedCardId=(value:string|null)=>setParams(current=>{const next=new URLSearchParams(current);if(value)next.set('task',value);else next.delete('task');return next;},{state:location.state});
+  const filtered=filterKeys.some(k=>Boolean(params.get(k)));
+  const returnTo=typeof location.state?.returnTo==='string' && /^\/my-tasks(?:\?|$)/.test(location.state.returnTo)?location.state.returnTo:null;
+  const validTask=board?.columns?.some(col=>col.cards?.some(card=>card.id===selectedCardId));
   const [showMembers, setShowMembers] = useState(false);
 
   const sensors = useSensors(
@@ -52,16 +58,17 @@ export default function BoardView() {
 
   const columns = useMemo(() => {
     if (!board?.columns) return [];
-    if (!filterText.trim()) return board.columns;
-    const lower = filterText.toLowerCase();
-    return board.columns.map((col) => ({
-      ...col,
-      cards: col.cards?.filter((card) =>
-        card.title.toLowerCase().includes(lower) ||
-        card.labels?.some((l) => l.name.toLowerCase().includes(lower))
-      ),
-    }));
-  }, [board?.columns, filterText]);
+    if (!filtered) return board.columns;
+    const lower=(params.get('search')||'').trim().toLowerCase(),assignee=params.get('assignee'),priority=params.get('priority'),label=params.get('label'),status=params.get('status'),due=params.get('due');
+    const today=new Date().toISOString().slice(0,10),end=new Date(`${today}T00:00:00Z`);end.setUTCDate(end.getUTCDate()+7);
+    return board.columns.map(col=>({...col,cards:col.cards?.filter(card=>{
+      const date=card.dueDate?.slice(0,10);
+      return (!lower||card.title.toLowerCase().includes(lower)||card.labels?.some(l=>l.name.toLowerCase().includes(lower)))
+        && (!assignee||(assignee==='unassigned'?!card.assignees?.length:card.assignees?.some(u=>u.id===assignee)))
+        && (!priority||card.priority===priority)&&(!label||card.labels?.some(l=>l.id===label))&&(!status||col.statusCategory===status)
+        && (!due||(due==='none'?!date:due==='today'?date===today:due==='overdue'?col.statusCategory!=='done'&&!!date&&date<today:due==='next7'?col.statusCategory!=='done'&&!!date&&date>=today&&date<end.toISOString().slice(0,10):false));
+    })}));
+  }, [board?.columns, params, filtered]);
 
   const columnIds = useMemo(() => columns.map((c) => c.id), [columns]);
 
@@ -75,7 +82,7 @@ export default function BoardView() {
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
       dragSnapshot.current = useBoardStore.getState().board;
-      if (filterText.trim()) return;
+      if (filtered) return;
       const { active } = event;
       const data = active.data.current;
 
@@ -85,13 +92,13 @@ export default function BoardView() {
         setActiveDrag({ type: 'card', card: data.card as Card });
       }
     },
-    [filterText]
+    [filtered]
   );
 
   const handleDragOver = useCallback(
     (event: DragOverEvent) => {
       const { active, over } = event;
-      if (filterText.trim() || !over || !board?.columns) return;
+      if (filtered || !over || !board?.columns) return;
 
       const activeData = active.data.current;
       const overData = over.data.current;
@@ -146,14 +153,14 @@ export default function BoardView() {
         useBoardStore.setState({ board: { ...board, columns: newColumns } });
       }
     },
-    [board, findColumnByCardId]
+    [board, findColumnByCardId, filtered]
   );
 
   const handleDragEnd = useCallback(
     async (event: DragEndEvent) => {
       setActiveDrag(null);
       const { active, over } = event;
-      if (filterText.trim() || !over || !board?.columns) {
+      if (filtered || !over || !board?.columns) {
         if (dragSnapshot.current) useBoardStore.getState().setBoard(dragSnapshot.current);
         return;
       }
@@ -193,7 +200,7 @@ export default function BoardView() {
         await moveCard(cardId, currentCol.id, targetPosition).catch(() => {});
       }
     },
-    [board, columnIds, reorderColumns, moveCard]
+    [board, columnIds, reorderColumns, moveCard, filtered]
   );
 
   const handleMembersChange = (members: typeof board extends null ? never : NonNullable<typeof board>['members']) => {
@@ -227,13 +234,14 @@ export default function BoardView() {
 
   return (
     <Layout>
+      <div className="board-breadcrumb"><Link to={returnTo||'/projects'}>{returnTo?'Back to My Tasks':'Projects'}</Link><span>/ {board.name}</span></div>
       <BoardHeader
         board={board}
-        filterText={filterText}
-        onFilterChange={setFilterText}
         onOpenMembers={() => setShowMembers(true)}
       />
 
+      <BoardFilters board={board}/>
+      {selectedCardId&&!validTask&&<div role="alert" className="people-error m-4">This task is not available in this project. <button onClick={()=>setSelectedCardId(null)}>Dismiss</button></div>}
       <div className="flex-1 overflow-x-auto overflow-y-hidden p-4 board-columns">
         <DndContext
           sensors={sensors}
@@ -250,6 +258,8 @@ export default function BoardView() {
                   key={column.id}
                   column={column}
                   onCardClick={setSelectedCardId}
+                  dragDisabled={filtered}
+                  totalCount={board.columns?.find(c=>c.id===column.id)?.cards?.length || 0}
                 />
               ))}
             </SortableContext>
@@ -281,7 +291,7 @@ export default function BoardView() {
       </div>
 
       {/* Card detail modal */}
-      {selectedCardId && (
+      {selectedCardId && validTask && (
         <CardModal cardId={selectedCardId} onClose={() => setSelectedCardId(null)} />
       )}
 

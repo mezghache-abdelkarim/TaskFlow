@@ -1,4 +1,5 @@
 const actions: Record<string,string> = {
+  'profile.updated':'Personal profile updated', 'password.changed':'Password changed',
   'card.created':'Created a ticket', 'card.updated':'Updated a ticket', 'card.moved':'Moved a ticket',
   'card.assignee.added':'Assigned a teammate', 'card.assignee.removed':'Removed a ticket assignment',
   'card.assignee.transferred':'Transferred a ticket assignment', 'comment.created':'Added a comment',

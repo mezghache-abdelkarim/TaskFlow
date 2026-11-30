@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Settings, Search, Users } from 'lucide-react';
+import { Settings, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Board } from '../../types';
 import { useBoardStore } from '../../store/boardStore';
@@ -9,12 +9,10 @@ import { boardsApi } from '../../api/client';
 
 interface BoardHeaderProps {
   board: Board;
-  filterText: string;
-  onFilterChange: (text: string) => void;
   onOpenMembers: () => void;
 }
 
-export default function BoardHeader({ board, filterText, onFilterChange, onOpenMembers }: BoardHeaderProps) {
+export default function BoardHeader({ board, onOpenMembers }: BoardHeaderProps) {
   const { user } = useAuthStore();
   const { setBoard } = useBoardStore();
   const [editingName, setEditingName] = useState(false);
@@ -64,20 +62,6 @@ export default function BoardHeader({ board, filterText, onFilterChange, onOpenM
         {board.description && (
           <p className="text-xs text-slate-500 truncate mt-0.5">{board.description}</p>
         )}
-      </div>
-
-      {/* Search */}
-      <div className="relative hidden sm:block">
-        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-        <input
-          type="text"
-          value={filterText}
-          onChange={(e) => onFilterChange(e.target.value)}
-          aria-label="Filter tasks"
-          placeholder="Filter tasks..."
-          className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg w-48
-            focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-        />
       </div>
 
       {/* Members */}
