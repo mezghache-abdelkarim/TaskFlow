@@ -6,3 +6,6 @@
 **/test-results
 **/playwright-report
 screenshots
+
+AGENTS.md
+.agent-local

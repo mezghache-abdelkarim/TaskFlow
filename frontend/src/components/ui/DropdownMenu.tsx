@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, cloneElement, type ReactElement, type ReactNode, type ButtonHTMLAttributes } from 'react';
-interface DropdownMenuProps { trigger: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>; children: ReactNode; align?: 'left' | 'right'; }
-export default function DropdownMenu({ trigger, children, align = 'right' }: DropdownMenuProps) {
+interface DropdownMenuProps { trigger: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>; children: ReactNode; align?: 'left' | 'right'; upward?: boolean; }
+export default function DropdownMenu({ trigger, children, align = 'right', upward = false }: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -21,7 +21,7 @@ export default function DropdownMenu({ trigger, children, align = 'right' }: Dro
       const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (current + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
     }
-  }}>{cloneElement(trigger, { 'aria-haspopup': 'menu', 'aria-expanded': open, 'aria-label': trigger.props['aria-label'] || 'Column actions', onClick: () => setOpen(!open), onKeyDown: e => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } } })}{open && <div role="menu" className={`absolute z-30 mt-1 min-w-[160px] rounded-lg border border-slate-200 bg-white shadow-lg py-1 ${align === 'right' ? 'right-0' : 'left-0'}`} onClick={restore}>{children}</div>}</div>;
+  }}>{cloneElement(trigger, { 'aria-haspopup': 'menu', 'aria-expanded': open, 'aria-label': trigger.props['aria-label'] || 'Column actions', onClick: () => setOpen(!open), onKeyDown: e => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); } } })}{open && <div role="menu" className={`absolute z-30 ${upward ? 'bottom-full mb-1' : 'mt-1'} min-w-[160px] rounded-lg border border-slate-200 bg-white shadow-lg py-1 ${align === 'right' ? 'right-0' : 'left-0'}`} onClick={restore}>{children}</div>}</div>;
 }
 export function DropdownItem({ children, onClick, danger = false }: { children: ReactNode; onClick?: () => void; danger?: boolean }) {
   return <button role="menuitem" onClick={onClick} className={`w-full text-left px-3 py-2 text-sm ${danger ? 'text-red-600 hover:bg-red-50' : 'text-slate-700 hover:bg-slate-50'}`}>{children}</button>;

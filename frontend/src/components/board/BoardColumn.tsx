@@ -12,10 +12,12 @@ import { useBoardStore } from '../../store/boardStore';
 
 interface BoardColumnProps {
   column: ColumnType;
+  dragDisabled?: boolean;
+  totalCount?: number;
   onCardClick: (cardId: string) => void;
 }
 
-export default function BoardColumn({ column, onCardClick }: BoardColumnProps) {
+export default function BoardColumn({ column, onCardClick, dragDisabled=false, totalCount }: BoardColumnProps) {
   const { canEdit, canManage } = useBoardAccess();
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(column.name);
@@ -32,12 +34,13 @@ export default function BoardColumn({ column, onCardClick }: BoardColumnProps) {
     isDragging,
   } = useSortable({
     id: column.id,
-    disabled: !canManage,
+    disabled: !canManage || dragDisabled,
     data: { type: 'column', column },
   });
 
   const { setNodeRef: setDroppableRef } = useDroppable({
     id: `column-droppable-${column.id}`,
+    disabled: dragDisabled,
     data: { type: 'column', columnId: column.id },
   });
 
@@ -83,7 +86,7 @@ export default function BoardColumn({ column, onCardClick }: BoardColumnProps) {
       {/* Column Header */}
       <div className="flex items-center gap-2 px-3 py-3">
         <button
-          disabled={!canManage}
+          disabled={!canManage || dragDisabled}
           aria-label={`Reorder column ${column.name}`}
           className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-600 shrink-0"
           {...attributes}
@@ -116,7 +119,7 @@ export default function BoardColumn({ column, onCardClick }: BoardColumnProps) {
             {column.name}
           </span>
         )}
-        <span className="text-xs text-slate-400 font-medium">{cards.length}</span>
+        <span className="text-xs text-slate-400 font-medium">{dragDisabled?`${cards.length}/${totalCount}`:cards.length}</span>
         {canManage && <DropdownMenu
           trigger={
             <button className="p-1 rounded hover:bg-slate-200 text-slate-400 hover:text-slate-600 transition-colors">
@@ -133,7 +136,7 @@ export default function BoardColumn({ column, onCardClick }: BoardColumnProps) {
         </DropdownMenu>}
       </div>
 
-      {canManage && <div className="px-3 pb-3 space-y-2"><label className="text-xs text-slate-500 block">Status category<select aria-label={`Status category for ${column.name}`} className="w-full bg-white border border-slate-200 rounded p-1.5 mt-1 text-sm" value={column.statusCategory} onChange={e => { void updateColumn(column.id, { statusCategory: e.target.value as ColumnType['statusCategory'] }).catch(() => {}); }}><option value="todo">To do</option><option value="active">Active</option><option value="done">Done</option></select></label><label className="block text-xs text-slate-500">Column position<select className="ml-2 border border-slate-200 bg-white rounded p-1 text-sm" aria-label={`Position for ${column.name}`} value={column.position} onChange={e => { const ids = board!.columns!.map(c => c.id).filter(id => id !== column.id); ids.splice(Number(e.target.value), 0, column.id); void reorderColumns(ids).catch(() => {}); }}>{board?.columns?.map((c, index) => <option key={c.id} value={index}>{index + 1}</option>)}</select></label></div>}
+      {canManage && <div className="px-3 pb-3 space-y-2"><label className="text-xs text-slate-500 block">Status category<select aria-label={`Status category for ${column.name}`} className="w-full bg-white border border-slate-200 rounded p-1.5 mt-1 text-sm" value={column.statusCategory} onChange={e => { void updateColumn(column.id, { statusCategory: e.target.value as ColumnType['statusCategory'] }).catch(() => {}); }}><option value="todo">To do</option><option value="active">Active</option><option value="done">Done</option></select></label><label className="block text-xs text-slate-500">Column position<select className="ml-2 border border-slate-200 bg-white rounded p-1 text-sm" disabled={dragDisabled} aria-label={`Position for ${column.name}`} value={column.position} onChange={e => { const ids = board!.columns!.map(c => c.id).filter(id => id !== column.id); ids.splice(Number(e.target.value), 0, column.id); void reorderColumns(ids).catch(() => {}); }}>{board?.columns?.map((c, index) => <option key={c.id} value={index}>{index + 1}</option>)}</select></label></div>}
       {/* Cards */}
       <div
         ref={setDroppableRef}
@@ -141,12 +144,12 @@ export default function BoardColumn({ column, onCardClick }: BoardColumnProps) {
       >
         <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
           {cards.map((card) => (
-            <BoardCard key={card.id} card={card} onClick={() => onCardClick(card.id)} />
+            <BoardCard key={card.id} card={card} dragDisabled={dragDisabled} onClick={() => onCardClick(card.id)} />
           ))}
         </SortableContext>
         {cards.length === 0 && !isAddingCard && (
           <div className="text-center py-8 text-xs text-slate-400">
-            No cards yet
+            {dragDisabled?'No matching tasks':'No cards yet'}
           </div>
         )}
       </div>

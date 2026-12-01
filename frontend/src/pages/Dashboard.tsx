@@ -1,13 +1,13 @@
+import CreateProjectModal from '../components/projects/CreateProjectModal';
+import ProjectCards from '../components/projects/ProjectCards';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Plus, PanelsTopLeft, CheckCheck, Activity, Clock3, Users } from 'lucide-react';
 import { analyticsApi, boardsApi, type Analytics } from '../api/client';
 import type { Board } from '../types';
 import { useAuthStore } from '../store/authStore';
 import Layout from '../components/Layout';
 import Button from '../components/ui/Button';
-import Modal from '../components/ui/Modal';
-import Input from '../components/ui/Input';
 const statusNames: Record<string, string> = { todo: 'To do', active: 'Active', done: 'Completed' };
 function Distribution({ items, total, priority = false }: { items: { label: string; count: number }[]; total: number; priority?: boolean }) {
   return <div className="space-y-5">{items.map((item, i) => <div key={item.label}><div className="flex justify-between text-sm mb-2"><span className="capitalize text-slate-600">{item.label}</span><span className="font-semibold tabular-nums">{item.count}<span className="ml-2 text-xs font-normal text-slate-400">{total ? Math.round(item.count / total * 100) : 0}%</span></span></div><div className="h-2 rounded-full bg-slate-100 overflow-hidden" role="meter" aria-label={item.label} aria-valuemin={0} aria-valuemax={Math.max(total, 1)} aria-valuenow={item.count}><div className={`h-full rounded-full ${priority ? ['bg-emerald-500','bg-indigo-500','bg-amber-500','bg-rose-500'][i] : ['bg-slate-400','bg-indigo-500','bg-emerald-500'][i]}`} style={{ width: `${total ? item.count / total * 100 : 0}%` }} /></div></div>)}</div>;
@@ -23,11 +23,6 @@ export default function Dashboard() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [showCreate, setShowCreate] = useState(false);
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState('');
-  const navigate = useNavigate();
   useEffect(() => {
     let stale = false;
     setLoading(true); setError('');
@@ -37,13 +32,6 @@ export default function Dashboard() {
     }).catch(e => { if (!stale) setError(e.message); }).finally(() => { if (!stale) setLoading(false); });
     return () => { stale = true; };
   }, [boardId, from, to, reload]);
-  const create = async () => {
-    if (!name.trim()) return;
-    setCreating(true); setCreateError('');
-    try { const board = await boardsApi.create({ name: name.trim(), description: description.trim() || undefined }); navigate(`/boards/${board.id}`); }
-    catch (e) { setCreateError(e instanceof Error ? e.message : 'Could not create project'); }
-    finally { setCreating(false); }
-  };
   const stats = analytics?.summary;
   return <Layout><div className="dashboard-page">
     <div className="page-eyebrow">YOUR WORKSPACE, AT A GLANCE</div>
@@ -67,8 +55,8 @@ export default function Dashboard() {
       <div className="analytics-grid"><section className="panel"><div className="panel-heading"><h2>Task status</h2><span className="text-xs text-slate-400">{stats!.total} tasks</span></div><Distribution total={stats!.total} items={analytics.statusDistribution.map(s => ({ label: statusNames[s.status], count: s.count }))} /></section><section className="panel"><div className="panel-heading"><h2>Priorities</h2><span className="text-xs text-slate-400">Keep focus where it matters</span></div><Distribution priority total={stats!.total} items={analytics.priorityDistribution.map(p => ({ label: p.priority, count: p.count }))} /></section></div>
       <div className="analytics-grid"><section className="panel"><div className="panel-heading"><h2>Team workload</h2><Users size={18} className="text-slate-400" /></div><p className="text-xs text-slate-500 mb-5">Open tasks per person. Shared tasks count for each assignee.</p><div className="workload-list">{analytics.workload.map(person => <div key={person.id || 'unassigned'} className="flex justify-between items-center border-b border-slate-100 py-3 last:border-0"><span className="text-sm text-slate-600">{person.name}</span><span className="workload-count">{person.count}</span></div>)}</div></section><section className="panel"><div className="panel-heading"><h2>Project progress</h2><span className="text-xs text-slate-400">Completed / total</span></div>{analytics.projects.length ? <div className="space-y-5">{analytics.projects.map(project => <div key={project.id}><div className="flex justify-between gap-3 text-sm mb-2"><Link className="font-medium hover:text-indigo-600" to={`/boards/${project.id}`}>{project.name}</Link><span className="text-slate-500 tabular-nums">{project.completed}/{project.total} · {project.completionRate}%</span></div><progress className="project-progress" max="100" value={project.completionRate} aria-label={`${project.name} completion`} /></div>)}</div> : <p className="text-slate-500 text-sm">Your next project starts here.</p>}</section></div>
     </>}
-    <section id="projects" className="mt-9"><div className="flex items-center justify-between mb-4"><h2 className="text-lg font-semibold tracking-tight">Your projects <span className="ml-2 text-sm font-normal text-slate-400">{boards.length}</span></h2></div><div className="project-grid">{boards.map((board, i) => <Link to={`/boards/${board.id}`} key={board.id} className="project-card"><div className="flex justify-between mb-5"><span className={`project-symbol symbol-${i % 3}`}><PanelsTopLeft size={22} /></span></div><h3 className="font-semibold text-slate-800 mb-2">{board.name}</h3><p className="text-sm leading-relaxed text-slate-500 line-clamp-2 min-h-10">{board.description || 'A fresh space for your next big idea.'}</p><div className="flex gap-4 mt-5 pt-4 border-t border-slate-100 text-xs text-slate-500"><span>{board.cardCount || 0} tasks</span><span>{board.memberCount || 0} members</span></div></Link>)}<button className="new-project-card" onClick={() => setShowCreate(true)}><span className="rounded-full bg-indigo-50 p-3"><Plus size={22} /></span><span className="font-semibold">Create a project</span><span className="text-sm text-slate-500">Make room for what’s next</span></button></div></section>
+    <section id="projects" className="mt-9"><div className="flex items-center justify-between mb-4"><h2 className="text-lg font-semibold tracking-tight">Your projects <span className="ml-2 text-sm font-normal text-slate-400">{boards.length}</span></h2></div><ProjectCards boards={boards} onCreate={() => setShowCreate(true)} /></section>
     <footer className="dashboard-footer">Made for focused teams. Built for steady progress.<span>{analytics ? `Updated ${new Date(analytics.asOf).toLocaleDateString('en-CA', { timeZone: 'UTC' })}` : 'TaskFlow'}</span></footer>
-    <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title="Create project"><form className="space-y-4" onSubmit={e => { e.preventDefault(); void create(); }}>{createError && <p role="alert" className="text-red-600">{createError}</p>}<Input label="Project name" value={name} maxLength={100} onChange={e => setName(e.target.value)} required autoFocus /><label className="block text-sm font-medium">Description<textarea className="form-textarea mt-1" rows={3} value={description} maxLength={500} onChange={e => setDescription(e.target.value)} /></label><div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={() => setShowCreate(false)}>Cancel</Button><Button type="submit" loading={creating} disabled={!name.trim()}>Create project</Button></div></form></Modal>
+    {showCreate && <CreateProjectModal onClose={() => setShowCreate(false)} />}
   </div></Layout>;
 }

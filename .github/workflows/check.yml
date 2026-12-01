@@ -27,8 +27,8 @@ jobs:
       - name: Collect service logs
         if: always()
         run: |
-          mkdir -p test-results
-          docker compose -f compose.test.yml logs --no-color > test-results/services.log 2>&1
+          mkdir -p "$RUNNER_TEMP/taskflow-service-logs"
+          docker compose -f compose.test.yml logs --no-color > "$RUNNER_TEMP/taskflow-service-logs/services.log" 2>&1
       - name: Upload reports and failure artifacts
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -37,6 +37,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            ${{ runner.temp }}/taskflow-service-logs/
           retention-days: 14
       - name: Stop isolated test stack
         if: always()

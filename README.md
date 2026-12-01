@@ -11,6 +11,9 @@ TaskFlow is a portfolio enhancement of an existing Task Management Board codebas
 ![TaskFlow task details](screenshots/taskflow-task.png)
 ![TaskFlow people](screenshots/taskflow-people.png)
 ![TaskFlow user profile](screenshots/taskflow-profile.png)
+![TaskFlow administration](screenshots/taskflow-admin.png)
+![TaskFlow My Tasks](screenshots/taskflow-my-tasks.png)
+![TaskFlow project settings](screenshots/taskflow-project-settings.png)
 
 Run `make screenshots` against the running seeded demo to refresh these images.
 
@@ -29,6 +32,13 @@ The original screenshots remain in `screenshots/01.png` through `03.png`; the ne
 - Project and creation-date filters, responsive navigation, accessible dialogs, loading/empty/error states, and failed-move recovery.
 
 Inviting a member adds an **already registered account** by email; no email service is required. Roles belong to projects. Global administrators manage account identity and lifecycle through People. They still need project membership to open ordinary boards. There is no separate reusable-team hierarchy.
+
+- My Tasks across active projects, with deadline views, URL filters, and task deep links.
+- Global admin overview and project metadata directory with membership-based access capabilities.
+- Searchable project directory, tabbed project settings, personal profile/security, and combined board filters.
+- Self-hosted Inter typography, mobile filter dialogs, and filter-aware drag controls.
+
+See [Workspace and administration](docs/workspace.md) for routes, permissions, filter semantics, and personal APIs.
 
 ## Stack and architecture
 

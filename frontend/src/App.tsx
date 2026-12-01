@@ -1,3 +1,8 @@
+import Projects from './pages/Projects';
+import MyTasks from './pages/MyTasks';
+import Admin from './pages/Admin';
+import AdminProjects from './pages/AdminProjects';
+import PersonalSettings from './pages/PersonalSettings';
 import People from './pages/People';
 import PersonProfile from './pages/PersonProfile';
 import ChangePassword from './pages/ChangePassword';
@@ -30,6 +35,13 @@ export default function App() {
 
   return (
     <Routes>
+      <Route path="/projects" element={<ProtectedRoute><Projects /></ProtectedRoute>} />
+      <Route path="/my-tasks" element={<ProtectedRoute><MyTasks /></ProtectedRoute>} />
+      <Route path="/admin" element={<ProtectedRoute><Admin /></ProtectedRoute>} />
+      <Route path="/admin/projects" element={<ProtectedRoute><AdminProjects /></ProtectedRoute>} />
+      <Route path="/settings/profile" element={<ProtectedRoute><PersonalSettings key="profile" /></ProtectedRoute>} />
+      <Route path="/settings/security" element={<ProtectedRoute><PersonalSettings key="security" /></ProtectedRoute>} />
+      <Route path="/settings" element={<Navigate to="/settings/profile" replace />} />
       <Route path="/change-password" element={<ChangePassword />} />
       <Route path="/people" element={<ProtectedRoute><People /></ProtectedRoute>} />
       <Route path="/people/:id" element={<ProtectedRoute><PersonProfile /></ProtectedRoute>} />
